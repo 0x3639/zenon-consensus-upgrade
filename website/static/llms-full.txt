@@ -959,7 +959,7 @@ SOURCE: website/docs/bitcoin-l2/trust-minimized-btc-bridge.md
 # Trust-Minimized Bitcoin L2 Interoperability (`BTC` ↔ `zBTC`)
 
 > **[TIP: TL;DR — How Zenon Scales Bitcoin (In Plain English)]**
-> * **The Core Idea:** Bitcoin is the world's safest digital vault (~10-minute blocks, ~7 transactions/sec), while Zenon (`Momentum-Mahi`) is a high-speed express highway (~200 ms finality, millions of TPS). Together, **`zBTC`** lets you move, trade, and program real Bitcoin instantly at sub-cent fees—**without handing custody to a centralized company or exchange**.
+> * **The Core Idea:** Bitcoin is the world's safest digital vault (~10-minute blocks, ~7 transactions/sec, on-chain miner fees), while Zenon (`Momentum-Mahi`) is a **feeless** high-speed express highway (~200 ms finality, millions of TPS). Together, **`zBTC`** lets you move, trade, and program real Bitcoin instantly with **zero Zenon L1 transaction fees** (powered by regenerating `QSR` Plasma or lightweight client PoW)—**without handing custody to a centralized company or exchange**. *(Standard Bitcoin L1 miner fees apply only when locking or withdrawing directly on the Bitcoin blockchain.)*
 > * **Bringing Bitcoin In (`BTC → zBTC`):** You lock BTC in a Bitcoin deposit box. Zenon has a built-in Bitcoin block reader (`SPV`) that verifies Bitcoin's Proof-of-Work math directly and mints `1:1 zBTC` to your Zenon wallet. No middleman has to "approve" your deposit.
 > * **Getting Real Bitcoin Back (`zBTC → BTC`):** Instead of relying on a single fragile multisig, Zenon gives users **three exit lanes** matched to transaction size:
 >   1. **Express Atomic Swaps (`PTLC` / Lightning):** Instant (~200 ms) wallet-to-wallet trades with **zero bridge vault custody**.
