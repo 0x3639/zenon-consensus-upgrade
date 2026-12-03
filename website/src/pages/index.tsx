@@ -195,6 +195,23 @@ export default function Home(): ReactNode {
           </div>
         </section>
 
+        {/* Quote Callout Box */}
+        <figure className={styles.quoteCallout}>
+          <div className={styles.quoteMark} aria-hidden="true">
+            &ldquo;
+          </div>
+          <div className={styles.quoteBody}>
+            <blockquote className={styles.quoteText}>
+              &ldquo;Only the vision and the architecture design will matter.
+              The implementation will be done by AI.&rdquo;
+            </blockquote>
+            <figcaption className={styles.quoteMeta}>
+              <span className={styles.quoteAuthor}>&mdash; Mr. Kaine</span>
+              <span className={styles.quoteTag}>ARCHITECTURAL THESIS</span>
+            </figcaption>
+          </div>
+        </figure>
+
         {/* Telemetry Metric Strip */}
         <section
           className={styles.stripCard}

@@ -9,6 +9,9 @@
 * **LLM Structured Index (`llms.txt`):** [`llms.txt`](llms.txt)
 * **Target Validator Implementation:** [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1)
 
+> *"Only the vision and the architecture design will matter. The implementation will be done by AI."*
+> — **Mr. Kaine**
+
 ---
 
 ## Executive Summary
