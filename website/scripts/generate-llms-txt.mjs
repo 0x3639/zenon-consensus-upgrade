@@ -8,7 +8,7 @@ const repoRoot = path.resolve(websiteDir, '..');
 const docsDir = path.join(websiteDir, 'docs');
 const staticDir = path.join(websiteDir, 'static');
 
-const PAGES_BASE = 'https://0x3639.github.io/zenon-consensus-upgrade';
+const PAGES_BASE = 'https://0x3639.com/zenon-consensus-upgrade';
 const RAW_BASE =
   'https://raw.githubusercontent.com/0x3639/zenon-consensus-upgrade/main/website/docs';
 
@@ -153,7 +153,7 @@ const llmsIndexLines = [
   '',
   '## Single-File Complete Context (Recommended for LLMs)',
   '',
-  `- [Complete Concatenated Specification (llms-full.txt)](${PAGES_BASE}/llms-full.txt): Single plain-Markdown bundle containing all 16 chapters (~95 KB) with YAML frontmatter stripped and zero JSX clutter.`,
+  `- [Complete Concatenated Specification (llms-full.txt)](${PAGES_BASE}/llms-full.txt): Single plain-Markdown bundle containing all 16 chapters (~135 KB) with YAML frontmatter stripped and zero JSX clutter.`,
   '- Repository: https://github.com/0x3639/zenon-consensus-upgrade',
   '- Target Implementation Repository: https://github.com/0x3639/go-zenon-v1',
   '',
@@ -165,7 +165,7 @@ const fullParts = [
   '# MOMENTUM-MAHI: COMPLETE SPECIFICATION & RESEARCH BUNDLE (ZNN-SPEC-CONSENSUS-v4)',
   '',
   'Repository: https://github.com/0x3639/zenon-consensus-upgrade',
-  'Documentation Portal: https://0x3639.github.io/zenon-consensus-upgrade/',
+  `Documentation Portal: ${PAGES_BASE}/`,
   'Target Node Codebase: https://github.com/0x3639/go-zenon-v1',
   '',
   'This single-file Markdown bundle contains all 16 chapters of the Momentum-Mahi consensus upgrade',

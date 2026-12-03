@@ -8,7 +8,7 @@ const config: Config = {
     'Asynchronous Dual-Path Uncertified Meta-DAG Consensus & Multi-Million TPS Bitcoin Layer-2 Specification for Zenon Network of Momentum (go-zenon-v1).',
   favicon: 'img/favicon.svg',
 
-  url: 'https://0x3639.github.io',
+  url: 'https://0x3639.com',
   baseUrl: '/zenon-consensus-upgrade/',
 
   organizationName: '0x3639',

@@ -1,7 +1,7 @@
 # MOMENTUM-MAHI: COMPLETE SPECIFICATION & RESEARCH BUNDLE (ZNN-SPEC-CONSENSUS-v4)
 
 Repository: https://github.com/0x3639/zenon-consensus-upgrade
-Documentation Portal: https://0x3639.github.io/zenon-consensus-upgrade/
+Documentation Portal: https://0x3639.com/zenon-consensus-upgrade/
 Target Node Codebase: https://github.com/0x3639/go-zenon-v1
 
 This single-file Markdown bundle contains all 16 chapters of the Momentum-Mahi consensus upgrade

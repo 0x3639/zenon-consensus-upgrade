@@ -4,7 +4,7 @@
 
 **Asynchronous Dual-Path Uncertified Meta-DAG Consensus & Multi-Million TPS Bitcoin Layer-2 Specification for Network of Momentum ([`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1))**
 
-* **Syrius-Styled Docusaurus Portal:** [`https://0x3639.github.io/zenon-consensus-upgrade/`](https://0x3639.github.io/zenon-consensus-upgrade/)
+* **Syrius-Styled Docusaurus Portal:** [`https://0x3639.com/zenon-consensus-upgrade/`](https://0x3639.com/zenon-consensus-upgrade/)
 * **LLM Single-File Complete Bundle (`llms-full.txt`):** [`llms-full.txt`](llms-full.txt) *(all 16 chapters in one clean Markdown file for Claude, GPT, Gemini, DeepSeek, or local models)*
 * **LLM Structured Index (`llms.txt`):** [`llms.txt`](llms.txt)
 * **Target Validator Implementation:** [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1)
