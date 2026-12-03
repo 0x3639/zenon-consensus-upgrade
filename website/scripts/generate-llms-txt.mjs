@@ -143,6 +143,8 @@ function stripFrontmatterAndAdmonitions(raw) {
       return `> **[${label}]**\n${quoted}\n`;
     },
   );
+  // Expand root-relative /img/ and /docs/ links to full Pages URLs for standalone LLM consumption
+  text = text.replace(/\]\(\/(img|docs)\//g, `](${PAGES_BASE}/$1/`);
   return text.trim();
 }
 

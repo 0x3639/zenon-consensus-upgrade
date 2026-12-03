@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" role="img" aria-labelledby="bp-title bp-desc">
+  <title id="bp-title">The Big Picture: Bitcoin's Security Vault + Zenon's High-Speed Highway</title>
+  <desc id="bp-desc">Visual overview comparing Bitcoin Layer 1 as the world's most secure digital vault, the trust-minimized BTC-to-zBTC bridge in the center, and Zenon Momentum-Mahi Layer 2 as the instant, low-fee express highway.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d100d"/>
+      <stop offset="50%" stop-color="#111514"/>
+      <stop offset="100%" stop-color="#0d1118"/>
+    </linearGradient>
+    <linearGradient id="plasmaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f7931a"/>
+      <stop offset="50%" stop-color="#4fd166"/>
+      <stop offset="100%" stop-color="#006aff"/>
+    </linearGradient>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4fd166"/>
+    </marker>
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#f7931a"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#388bff"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="1" y="1" width="958" height="408" rx="12" fill="url(#bgGrad)" stroke="#262c26" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="4" rx="2" fill="url(#plasmaGrad)"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#8b948b" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" letter-spacing="1.2">PLAIN-ENGLISH ARCHITECTURE OVERVIEW</text>
+  <text x="32" y="64" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="20" font-weight="700">Bitcoin Is the Armored Vault. Zenon Is the Express Highway.</text>
+
+  <!-- LEFT CARD: BITCOIN L1 -->
+  <rect x="32" y="90" width="266" height="286" rx="10" fill="#151815" stroke="#f7931a" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="48" y="108" width="44" height="44" rx="10" fill="#f7931a" fill-opacity="0.15" stroke="#f7931a" stroke-opacity="0.5"/>
+  <text x="70" y="138" text-anchor="middle" fill="#f7931a" font-family="'Space Grotesk', system-ui, sans-serif" font-size="24" font-weight="700">₿</text>
+  <text x="104" y="125" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8">LAYER 1 · SETTLEMENT VAULT</text>
+  <text x="104" y="145" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="17" font-weight="700">Bitcoin Network</text>
+
+  <line x1="48" y1="166" x2="282" y2="166" stroke="#262c26"/>
+
+  <text x="48" y="192" fill="#d5dcd5" font-family="'Space Grotesk', system-ui, sans-serif" font-size="13.5" font-weight="600">What Bitcoin does best:</text>
+  <text x="48" y="216" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• Unmatched global Proof-of-Work</text>
+  <text x="48" y="236" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• $1T+ battle-tested sound money</text>
+  <text x="48" y="256" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• Simple, rock-solid vault rules</text>
+
+  <rect x="48" y="278" width="234" height="80" rx="8" fill="#101210" stroke="#262c26"/>
+  <text x="62" y="300" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600">WHY IT NEEDS AN L2 HIGHWAY</text>
+  <text x="62" y="321" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">~10 minute block waits</text>
+  <text x="62" y="341" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">~7 transactions/sec global cap</text>
+
+  <!-- CENTER CARD: TRUST-MINIMIZED BRIDGE -->
+  <rect x="352" y="90" width="256" height="286" rx="10" fill="#141916" stroke="#4fd166" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="480" y="116" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8">NO CUSTODIAN · VERIFIED BY MATH</text>
+  <text x="480" y="138" text-anchor="middle" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="16.5" font-weight="700">Trust-Minimized Bridge</text>
+
+  <!-- Pill 1: Deposit -->
+  <rect x="368" y="154" width="224" height="62" rx="8" fill="#0f1310" stroke="#2a352c"/>
+  <text x="382" y="175" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600">1. DEPOSIT (BTC → zBTC)</text>
+  <text x="382" y="194" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">Zenon reads Bitcoin PoW receipts</text>
+  <text x="382" y="209" fill="#8b948b" font-family="'Space Grotesk', system-ui, sans-serif" font-size="11.5">directly — no middleman approval.</text>
+
+  <!-- Pill 2: Withdraw -->
+  <rect x="368" y="226" width="224" height="62" rx="8" fill="#0f1310" stroke="#2a352c"/>
+  <text x="382" y="247" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600">2. WITHDRAW (zBTC → BTC)</text>
+  <text x="382" y="266" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">Direct swaps + BitVM2 vaults where</text>
+  <text x="382" y="281" fill="#8b948b" font-family="'Space Grotesk', system-ui, sans-serif" font-size="11.5">1 honest watcher stops any theft.</text>
+
+  <!-- Pill 3: Anchor -->
+  <rect x="368" y="298" width="224" height="62" rx="8" fill="#0f1310" stroke="#2a352c"/>
+  <text x="382" y="319" fill="#529DFF" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600">3. CHECKPOINT ANCHOR</text>
+  <text x="382" y="338" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">Zenon stamps its state fingerprint</text>
+  <text x="382" y="353" fill="#8b948b" font-family="'Space Grotesk', system-ui, sans-serif" font-size="11.5">onto Bitcoin every ~10–30 mins.</text>
+
+  <!-- RIGHT CARD: ZENON MOMENTUM-MAHI -->
+  <rect x="662" y="90" width="266" height="286" rx="10" fill="#13181d" stroke="#006aff" stroke-opacity="0.6" stroke-width="1.5"/>
+  <rect x="678" y="108" width="44" height="44" rx="10" fill="#4fd166" fill-opacity="0.15" stroke="#4fd166" stroke-opacity="0.55"/>
+  <text x="700" y="137" text-anchor="middle" fill="#4fd166" font-family="'Space Grotesk', system-ui, sans-serif" font-size="22" font-weight="700">Z</text>
+  <text x="734" y="125" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8">LAYER 2 · EXPRESS HIGHWAY</text>
+  <text x="734" y="145" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="17" font-weight="700">Zenon (Momentum-Mahi)</text>
+
+  <line x1="678" y1="166" x2="912" y2="166" stroke="#232c36"/>
+
+  <text x="678" y="192" fill="#d5dcd5" font-family="'Space Grotesk', system-ui, sans-serif" font-size="13.5" font-weight="600">What zBTC unlocks on Zenon:</text>
+  <text x="678" y="216" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• ~200 ms wallet-to-wallet finality</text>
+  <text x="678" y="236" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• 0-block reorgs (irreversible QCs)</text>
+  <text x="678" y="256" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">• Smart contracts, DEXs &amp; Zeno L2s</text>
+
+  <rect x="678" y="278" width="234" height="80" rx="8" fill="#0e1217" stroke="#232c36"/>
+  <text x="692" y="300" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600">1:1 BACKED BY NATIVE BTC</text>
+  <text x="692" y="321" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">250k+ L1 TPS / Millions L2 TPS</text>
+  <text x="692" y="341" fill="#9ca69c" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">Redeemable back to BTC anytime</text>
+
+  <!-- ARROWS BETWEEN CARDS -->
+  <!-- BTC <-> Bridge -->
+  <line x1="300" y1="185" x2="348" y2="185" stroke="#4fd166" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <line x1="350" y1="257" x2="302" y2="257" stroke="#f7931a" stroke-width="2" marker-end="url(#arrowOrange)"/>
+  <line x1="350" y1="329" x2="302" y2="329" stroke="#388bff" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowBlue)"/>
+
+  <!-- Bridge <-> Zenon -->
+  <line x1="610" y1="185" x2="658" y2="185" stroke="#4fd166" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <line x1="660" y1="257" x2="612" y2="257" stroke="#f7931a" stroke-width="2" marker-end="url(#arrowOrange)"/>
+  <line x1="660" y1="329" x2="612" y2="329" stroke="#388bff" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowBlue)"/>
+</svg>

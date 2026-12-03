@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-labelledby="out-title out-desc">
+  <title id="out-title">Step 2: Getting Real Bitcoin Back (Three Exit Lanes)</title>
+  <desc id="out-desc">Comparison of three exit lanes from Zenon zBTC back to native Bitcoin: Lane A Express Atomic Swaps (~200 ms, 0 vault custody), Lane B FROST Threshold Vault (>67% Pillars), and Lane C BitVM2 Institutional Fortress (1-of-N honest watcher prevents theft).</desc>
+  <defs>
+    <linearGradient id="outBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d100d"/>
+      <stop offset="100%" stop-color="#12141a"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="428" rx="12" fill="url(#outBg)" stroke="#262c26" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="34" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.1">FLOW 2 · WITHDRAWING TO BITCOIN (zBTC → BTC)</text>
+  <text x="32" y="58" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="19" font-weight="700">Three Exit Lanes Matched to How Much Security You Need</text>
+
+  <!-- LANE A: ATOMIC SWAPS -->
+  <rect x="28" y="80" width="288" height="322" rx="10" fill="#141a15" stroke="#4fd166" stroke-opacity="0.6" stroke-width="1.5"/>
+  <rect x="44" y="96" width="118" height="24" rx="12" fill="#4fd166" fill-opacity="0.16"/>
+  <text x="103" y="112" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">LANE A · EXPRESS</text>
+  <text x="44" y="144" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="16.5" font-weight="700">Direct Atomic Swaps</text>
+  <text x="44" y="164" fill="#8b948b" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">PTLC + Lightning Network</text>
+
+  <line x1="44" y1="178" x2="300" y2="178" stroke="#253027"/>
+
+  <text x="44" y="202" fill="#d5dcd5" font-family="'Space Grotesk', system-ui, sans-serif" font-size="13" font-weight="600">Plain-English Analogy:</text>
+  <text x="44" y="222" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">A digital vending-machine</text>
+  <text x="44" y="240" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">handshake with a market maker.</text>
+  <text x="44" y="258" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Cryptographic locks ensure</text>
+  <text x="44" y="276" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">both sides swap simultaneously</text>
+  <text x="44" y="294" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">or nobody loses a satoshi.</text>
+
+  <rect x="44" y="314" width="256" height="72" rx="8" fill="#0e130f" stroke="#253027"/>
+  <text x="58" y="335" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600">BEST FOR: EVERYDAY PAYMENTS</text>
+  <text x="58" y="355" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Speed: ~200 ms Zenon FastPath</text>
+  <text x="58" y="373" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Trust: Zero bridge vault needed</text>
+
+  <!-- LANE B: FROST RETAIL VAULT -->
+  <rect x="336" y="80" width="288" height="322" rx="10" fill="#14181e" stroke="#006aff" stroke-opacity="0.6" stroke-width="1.5"/>
+  <rect x="352" y="96" width="126" height="24" rx="12" fill="#006aff" fill-opacity="0.18"/>
+  <text x="415" y="112" text-anchor="middle" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">LANE B · STANDARD</text>
+  <text x="352" y="144" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="16.5" font-weight="700">Validator Threshold Vault</text>
+  <text x="352" y="164" fill="#8b948b" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">FROST Taproot (&gt;67% Pillars)</text>
+
+  <line x1="352" y1="178" x2="608" y2="178" stroke="#242d38"/>
+
+  <text x="352" y="202" fill="#d5dcd5" font-family="'Space Grotesk', system-ui, sans-serif" font-size="13" font-weight="600">Plain-English Analogy:</text>
+  <text x="352" y="222" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">A capped community safe-deposit</text>
+  <text x="352" y="240" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">vault where over two-thirds of</text>
+  <text x="352" y="258" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">staked Zenon Pillars must</text>
+  <text x="352" y="276" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">jointly turn their key shares</text>
+  <text x="352" y="294" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">after you burn zBTC on Zenon.</text>
+
+  <rect x="352" y="314" width="256" height="72" rx="8" fill="#0e1217" stroke="#242d38"/>
+  <text x="366" y="335" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600">BEST FOR: RETAIL ON-CHAIN EXITS</text>
+  <text x="366" y="355" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Speed: 1 Bitcoin block (~10m)</text>
+  <text x="366" y="373" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Trust: Honest 2/3 Pillar stake</text>
+
+  <!-- LANE C: BITVM2 FORTRESS -->
+  <rect x="644" y="80" width="288" height="322" rx="10" fill="#1a1518" stroke="#f91690" stroke-opacity="0.6" stroke-width="1.5"/>
+  <rect x="660" y="96" width="134" height="24" rx="12" fill="#f91690" fill-opacity="0.18"/>
+  <text x="727" y="112" text-anchor="middle" fill="#ff65b8" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">LANE C · FORTRESS</text>
+  <text x="660" y="144" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="16.5" font-weight="700">BitVM2 Fraud-Proof Vault</text>
+  <text x="660" y="164" fill="#8b948b" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">ZK Proof + 1-of-N Honest Guard</text>
+
+  <line x1="660" y1="178" x2="916" y2="178" stroke="#362430"/>
+
+  <text x="660" y="202" fill="#d5dcd5" font-family="'Space Grotesk', system-ui, sans-serif" font-size="13" font-weight="600">Plain-English Analogy:</text>
+  <text x="660" y="222" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">A liquidity operator fronts your</text>
+  <text x="660" y="240" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">BTC right away, then proves</text>
+  <text x="660" y="258" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">your burn to the Bitcoin vault.</text>
+  <text x="660" y="276" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5" font-weight="600">Even if 99% of Pillars collude,</text>
+  <text x="660" y="294" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5" font-weight="600">1 honest watcher blocks theft!</text>
+
+  <rect x="660" y="314" width="256" height="72" rx="8" fill="#140e12" stroke="#362430"/>
+  <text x="674" y="335" fill="#ff65b8" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="600">BEST FOR: TREASURIES &amp; WHALES</text>
+  <text x="674" y="355" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Speed: Fast (operator fronts)</text>
+  <text x="674" y="373" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Trust: 1-of-N math guarantee</text>
+</svg>

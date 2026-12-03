@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" role="img" aria-labelledby="in-title in-desc">
+  <title id="in-title">Step 1: Bringing Bitcoin In (BTC to zBTC Deposit Flow)</title>
+  <desc id="in-desc">Four-step visual guide showing how a user locks BTC on Bitcoin, miners confirm the deposit, any courier relays the public Bitcoin block receipt, and Zenon verifies the math to mint 1:1 zBTC in ~400 ms.</desc>
+  <defs>
+    <linearGradient id="inBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d100d"/>
+      <stop offset="100%" stop-color="#111612"/>
+    </linearGradient>
+    <marker id="stepArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4fd166"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="348" rx="12" fill="url(#inBg)" stroke="#262c26" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="34" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.1">FLOW 1 · DEPOSITING BITCOIN (BTC → zBTC)</text>
+  <text x="32" y="58" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="19" font-weight="700">How Deposits Work: Like Mailing a Certified Bitcoin Receipt</text>
+
+  <!-- STEP 1 -->
+  <rect x="28" y="82" width="206" height="202" rx="10" fill="#151815" stroke="#f7931a" stroke-opacity="0.5" stroke-width="1.5"/>
+  <circle cx="54" cy="110" r="14" fill="#f7931a" fill-opacity="0.2" stroke="#f7931a"/>
+  <text x="54" y="115" text-anchor="middle" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="700">1</text>
+  <text x="78" y="115" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="14.5" font-weight="700">Lock Your BTC</text>
+  <text x="44" y="146" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Send BTC from any Bitcoin</text>
+  <text x="44" y="165" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">wallet to a Taproot deposit</text>
+  <text x="44" y="184" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">address tagged with your</text>
+  <text x="44" y="203" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Zenon address (z1...).</text>
+  <rect x="44" y="228" width="174" height="38" rx="6" fill="#0f120f" stroke="#262c26"/>
+  <text x="131" y="251" text-anchor="middle" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">1.00 BTC Locked on L1</text>
+
+  <line x1="236" y1="183" x2="256" y2="183" stroke="#4fd166" stroke-width="2" marker-end="url(#stepArrow)"/>
+
+  <!-- STEP 2 -->
+  <rect x="260" y="82" width="206" height="202" rx="10" fill="#151815" stroke="#2d362d" stroke-width="1.5"/>
+  <circle cx="286" cy="110" r="14" fill="#f7931a" fill-opacity="0.2" stroke="#f7931a"/>
+  <text x="286" y="115" text-anchor="middle" fill="#f7931a" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="700">2</text>
+  <text x="310" y="115" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="14.5" font-weight="700">Miners Confirm</text>
+  <text x="276" y="146" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Bitcoin miners seal your</text>
+  <text x="276" y="165" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">deposit under 3–6 blocks</text>
+  <text x="276" y="184" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">of SHA-256 Proof-of-Work</text>
+  <text x="276" y="203" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">so it cannot be reversed.</text>
+  <rect x="276" y="228" width="174" height="38" rx="6" fill="#0f120f" stroke="#262c26"/>
+  <text x="363" y="251" text-anchor="middle" fill="#9ca69c" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">3–6 BTC Confirmations</text>
+
+  <line x1="468" y1="183" x2="488" y2="183" stroke="#4fd166" stroke-width="2" marker-end="url(#stepArrow)"/>
+
+  <!-- STEP 3 -->
+  <rect x="492" y="82" width="206" height="202" rx="10" fill="#151815" stroke="#2d362d" stroke-width="1.5"/>
+  <circle cx="518" cy="110" r="14" fill="#006aff" fill-opacity="0.2" stroke="#388bff"/>
+  <text x="518" y="115" text-anchor="middle" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="700">3</text>
+  <text x="542" y="115" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="14.5" font-weight="700">Courier Delivers</text>
+  <text x="508" y="146" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Any Sentinel (or your own</text>
+  <text x="508" y="165" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">wallet) forwards the public</text>
+  <text x="508" y="184" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">80-byte Bitcoin header &amp;</text>
+  <text x="508" y="203" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Merkle receipt to Zenon.</text>
+  <rect x="508" y="228" width="174" height="38" rx="6" fill="#0f120f" stroke="#262c26"/>
+  <text x="595" y="251" text-anchor="middle" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11">Untrusted Mail Carrier</text>
+
+  <line x1="700" y1="183" x2="720" y2="183" stroke="#4fd166" stroke-width="2" marker-end="url(#stepArrow)"/>
+
+  <!-- STEP 4 -->
+  <rect x="724" y="82" width="208" height="202" rx="10" fill="#131b15" stroke="#4fd166" stroke-opacity="0.65" stroke-width="1.5"/>
+  <circle cx="750" cy="110" r="14" fill="#4fd166" fill-opacity="0.2" stroke="#4fd166"/>
+  <text x="750" y="115" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="700">4</text>
+  <text x="774" y="115" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="14.5" font-weight="700">Zenon Mints zBTC</text>
+  <text x="740" y="146" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">Zenon's built-in Bitcoin</text>
+  <text x="740" y="165" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">SPV engine checks the PoW</text>
+  <text x="740" y="184" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">math itself and mints</text>
+  <text x="740" y="203" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">1.00 zBTC in ~400 ms!</text>
+  <rect x="740" y="228" width="176" height="38" rx="6" fill="#0d1710" stroke="#4fd166" stroke-opacity="0.45"/>
+  <text x="828" y="251" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600">✓ 1.00 zBTC Ready!</text>
+
+  <!-- Bottom Safety Strip -->
+  <rect x="28" y="298" width="904" height="36" rx="8" fill="#121713" stroke="#262c26"/>
+  <text x="480" y="321" text-anchor="middle" fill="#a8b3a8" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12.5">
+    Key Safety Guarantee: Couriers cannot forge a fake deposit (Bitcoin PoW math would fail) and cannot block you (anyone can submit the receipt).
+  </text>
+</svg>
