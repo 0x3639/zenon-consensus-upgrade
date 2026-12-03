@@ -1,0 +1,6 @@
+.DS_Store
+website/node_modules/
+website/build/
+website/.docusaurus/
+website/.cache-loader/
+*.log
