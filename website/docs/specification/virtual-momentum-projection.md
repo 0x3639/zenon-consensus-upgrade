@@ -1,159 +1,128 @@
 ---
 id: virtual-momentum-projection
-title: "Layer 3: Virtual Momentum Projection & Wire Schemas"
-sidebar_label: "L3: Virtual Momentums & Schemas"
+title: "Layer 3: Engine-Neutral Adapter, 1s Momentums & Wire Schemas (v5)"
+sidebar_label: "L3: Adapter, 1s Momentums & Schemas"
 ---
 
-# Layer 3: Deterministic Virtual Momentum Projection & Wire Schemas
+# Layer 3: Engine-Neutral Adapter (`ZDC-MM-ER-01`), `1s` Virtual Momentums & Schemas
 
-**Specification ID:** `ZNN-SPEC-CONSENSUS-v4 §7`
-
-Rather than breaking Zenon's `MomentumStore`, `DynamicPlasma`, 12 embedded contracts, or 78 JSON-RPC methods, **every committed DAG anchor projects deterministically into a canonical `Momentum`** (`SubDagSynthesizer` in `go-zenon-v1/internal/consensus/engine/seam.go`).
+**Specification ID:** `ZNN-SPEC-CONSENSUS-v5 §7`  
+**Reconciliation Scope:** Implements `ZDC-MM-ER-01 §3` (`HR-01` through `HR-12` `[R29]`), `Impulse-Z` weighted-median `PublicCut` timestamps (`[R30]`), exact `Zeno-L2` `Momentum v3` parity (`[R36, R37]`), and closes `C06`, `H02`, `H03`, `H15`, and `H16`.
 
 ---
 
-## 1. Algorithm 1: `ProjectVirtualMomentum` (With Kahn Causal Topo-Sort)
+## 1. Three-Horizon Engine-Neutral Adapter Contract (`ZDC-MM-ER-01 §3.2–3.8`)
 
-Whenever contiguous slots `S_a .. S_b` transition from `UNDECIDED` to decided (`COMMIT` or `SKIP`) ending at `COMMIT(v_anchor)`, **every node locally and deterministically executes `ProjectVirtualMomentum` with zero extra consensus messages**:
+To ensure overlapping-wave protocols (`Mahi-Mahi`), dual-domain protocols (`Steelhead` `LEDGER` vs. `CONTROL(scan_id)`), and future sparse protocols (`Bluestreak`) never invent fake integer `SKIP` slots or lose state across crashes (`HR-01..HR-12`), `go-zenon-v1` replaces the flat `Slot` array with **five strict engine-neutral methods**:
 
 ```text
-ALGORITHM 1: ProjectVirtualMomentum(parentStore, v_anchor, DAG G_E) -> DetailedMomentum (v4)
---------------------------------------------------------------------------------------------
-1. EXTRACT UNCOMMITTED CAUSAL SUB-DAG:
-   SubDAG = CausalAncestors(v_anchor) \ AlreadyCommittedVertices
-   Mark all u in SubDAG as AlreadyCommittedVertices.
-   Sort SubDAG canonically by (u.round ASC, u.author[0..20] ASC).
-
-2. DEDUPLICATE CANDIDATE ACCOUNT BLOCKS:
-   candidates = []
-   seenHash = set()
-   seenAccountSlot = map[(Address, uint64)] -> Hash   // Enforces height uniqueness
-   For each vertex u in SubDAG:
-     For each cert in u.batches:
-       batch = FetchVerifiedWorkerBatch(cert.batch_digest)
-       For each block b in batch.blocks:
-         If b.Hash in seenHash or parentStore.IsBlockConfirmed(b.Hash): continue
-         If (b.Address, b.Height) in seenAccountSlot: continue  // Drop equivocating loser
-         seenHash.add(b.Hash)
-         seenAccountSlot[(b.Address, b.Height)] = b.Hash
-         candidates.append(b)
-
-3. FILTER CONTIGUITY & RECENCY:
-   Keep per-Address prefix starting strictly at parentStore.AccountFrontier(Address).Height + 1
-   where each user block satisfies AcknowledgementRequirement (recency window W_ack = 3,600
-   Virtual Momentums, and spork mask equality at acknowledged momentum).
-
-4. KAHN'S DETERMINISTIC CAUSAL TOPOLOGICAL SORT (CRITICAL FOR SAME-WAVE SEND -> RECEIVE):
-   Construct directed dependency graph D = (V_cand, E_dep):
-     - Intra-account edge: b_prev -> b  iff b_prev.Address == b.Address and b_prev.Height + 1 == b.Height
-     - Cross-account edge: b_send -> b  iff b.IsReceiveBlock() and b_send.Hash == b.FromBlockHash
-   (Acyclicity Theorem: Every edge commits to the predecessor's SHA3-256 hash inside ComputeHash();
-    a cycle in D implies a SHA3-256 preimage cycle.)
-
-   Initialize min-heap ReadyQueue (ordered by 60-byte AccountHeader.Bytes() = Address || Height || Hash)
-   with all b in V_cand having inDegree(b) == 0.
-   stagedOverlay = NewFlatOverlay(parentStore)
-   committedUserBlocks = []
-
-   While ReadyQueue is not empty:
-     b = ReadyQueue.PopMin()
-     If VerifyAndApplyUserBlock(stagedOverlay, b, parentMomentum, nextHeight) == OK:
-       committedUserBlocks.append(b)
-       For each dependent d of b in E_dep:
-         inDegree(d) -= 1
-         If inDegree(d) == 0: ReadyQueue.Push(d)
-     Else:
-       // Invalid block (e.g., overspend or bad plasma): transitive dependents keep inDegree > 0
-       // and are deterministically excluded on all honest nodes!
-
-5. INLINE DETERMINISTIC EMBEDDED CONTRACT EXECUTION (ELIMINATES LEGACY H+1 DELAY):
-   committedContractBlocks = []
-   For each contractAddr in CanonicalEmbeddedAddresses[0..12]: // Includes SettlementContract
-     While stagedOverlay.MailboxHasPending(contractAddr) and count < MaxContractBlocksPerMomentum:
-       tx = Supervisor.ExecuteDeterministicAutoReceive(stagedOverlay, contractAddr, v_anchor.timestamp_unix_ms)
-       committedContractBlocks.append(tx.Block) // Carries spawned ContractSend DescendantBlocks
-
-6. ASSEMBLE CANONICAL MOMENTUM (Version = 4):
-   allBlocks = committedUserBlocks + committedContractBlocks
-   content   = nom.NewMomentumContent(allBlocks) // Sorted by 60B AccountHeader.Bytes() for wire parity!
-   nextFusionPrice, nextWorkPrice = DynamicPlasma.NextPrices(parentMomentum, committedUserBlocks)
-   changesHash = stagedOverlay.ChangesHash()     // Canonical sorted Patch.Dump() SHA3-256
-   stateRoot   = SparseMerkleTree.FoldPatch(parentMomentum.StateRoot, stagedOverlay.Patch())
-   authorBits  = BitsetOf({ u.author | u in SubDAG and !EquivocatedInWave(u.author) })
-
-   Emit DetailedMomentum{ Momentum: m_v4, AccountBlocks: allBlocks }
-   Broadcast async BLS12-381 + (checkpoint) FROST signature shares over SealDigest(m_v4).
+1. ingest(native_bytes)           // Durable intake into WAL journal; callable even while execution stalls
+2. native_progress()              // Typed events tagged LEDGER or CONTROL(scan_id); disjoint namespaces!
+3. derive_next(state, cursor)     // Pure function -> CanonicalOutputUnit | PENDING(missing_deps)
+4. drain_prefix()                 // Stages contiguous LEDGER units after durable ExecutedCursor
+5. ack_persisted(cursor, digest)  // Advances ONLY after atomic Pebble commit of state + NodeTree!
 ```
 
-:::warning Why Step 4 (Kahn's Topological Sort) Prevents Subtle Consensus Bugs
-In legacy `go-zenon`, `NewMomentumContent` sorts headers purely by `Address[20] || Height[8] || Hash[32]`. Once `2Δ` FastPath lets Alice (`z1zzz...`) send to Bob (`z1aaa...`) and Bob `UserReceive` + re-spend (`Height 5 Receive → Height 6 Send`) within the **same** Virtual Momentum:
-* Executing in `Address` order would run Bob's `Receive` *before* Alice's `Send` (`ErrABFromBlockMissing`)!
-* Executing all `Send`s before all `Receive`s would run Bob's `Height 6 Send` *before* his `Height 5 Receive` (`ErrABPreviousMissing`)!
-**Kahn's topological sort with `AccountHeader.Bytes()` min-heap tie-breaking** satisfies *both* intra-account height order and cross-account `Send → Receive` causality on 100% of inputs, while still storing `Momentum.Content` in Zenon's canonical sorted 60-byte header format!
-:::
+### 1.1 Five Mandatory Adapter Safety Invariants (`HR-01, HR-08, HR-10, HR-12`)
+1. **Witness-Excluded Semantic Identity (`HR-12`):** Two honest Pillars can hold *different* valid quorum certificate subsets proving the *exact same* committed `LEDGER` cut. Therefore, `unit_semantic_digest` hashes `(namespace, epoch, ordinal, prev_digest, ordered_vertex_ids, payload_batch_digests)` and **excludes** non-unique `witness_envelope` bytes!
+2. **Three-Horizon Atomic Persistence (`H03` & `HR-01` Fix):** Nodes track `ordered_ordinal >= staged_ordinal >= durable_executed_ordinal` separately. Vertices are **never** marked durably consumed in memory before `StatePatch + NodeTree + durable_executed_ordinal` commit together in **one atomic `pebble.Batch` (`Sync: true`)**! On crash/restart, `recover(checkpoint, journal, archive)` replays all undecided vertices, active `Steelhead` `CONTROL(scan_id)` intervals, and unacknowledged output units—entering `RECOVERY_BLOCKED` (halting signing) if required journal/archive bytes are missing.
+3. **Object-Level Pin GC (`HR-08`):** DAG `round` numbers and `Momentum` `height`s are never compared directly (`min(round, height)` is forbidden); objects are garbage-collected only when zero unconsumed cuts, active `CONTROL` windows, `Zeno-L2` source-Send lookbacks, or reader pins reference them **and** `ManifestV1` archive replacement is verified.
+4. **Protected Recovery Pool (`HR-10`):** `Class 0` RAM, CPU, I/O, and `2–6 Mbps` bandwidth reservations are isolated for missing-parent `MAP_REPLY`, batch repair, and coin shares so ordinary user spam can never deadlock consensus recovery.
 
 ---
 
-## 2. Wire Format Upgrades (`Momentum` v3/v4 & `AccountBlock` v2)
+## 2. `1-Second` Public `Momentum` Cadence (`H15` & `H16` Resolution)
 
-### 2.1 `MomentumProto` Extensions (`internal/nom/momentum.go`)
+Internal `Steelhead` / `Mahi-Mahi` `LEDGER` cuts commit every **`~250–650 ms`**, providing sub-second BFT pre-confirmation (`ledger.getCommittedCutStatus`). However, emitting `4 Hz` public `Momentum`s with integer Unix-second timestamps breaks two ecosystem invariants:
+* **`H16` (`ZVM` Paris Engine API):** Standard Ethereum execution clients require `payloadAttributes.timestamp > head.timestamp` in **strict integer Unix seconds** (`-38003` on duplicates `[R27]`). Four `250 ms` Momentums in one second collide!
+* **`H15` (`Zeno-L2` Height Windows & Epoch Constants):** Unscaled sub-second heights shrink `DeploymentExpiryWindow` and `MomentumsPerEpoch` unexpectedly.
+
+### Normative `PublicCut` Coalescing & Weighted-Median Timestamp Rule
+1. **Coalesced `1.0 s` Public `Momentum v4` Projection:** The projector coalesces contiguous committed `LEDGER` output units into at most **one public `Momentum v4` per integer Unix second**:
+   * Compute `t_med_ms = StakeWeightedLowerMedian({ u.timestamp_unix_ms | u ∈ Cut_Anchors })` (`[R30 Appendix B]`).
+   * Emit a new public `Momentum v4` with `TimestampUnix = floor(t_med_ms / 1000)` as soon as `floor(t_med_ms / 1000) >= parentMomentum.TimestampUnix + 1`!
+   * **Strict Monotonicity Guaranteed:** Every public `Momentum v4` has **`TimestampUnix > parentMomentum.TimestampUnix`** in standard integer Unix seconds (`100%` drop-in compatible with `ZVM` Paris Engine API without synthetic clock lead!).
+2. **Deterministic `10×` Epoch Height Scaling (`MetaDagSpork`):** Because public cadence shifts cleanly from `10 s` to `1 s`, `MomentumsPerEpoch` scales `10×` (`8,640 → 86,400` heights = `24 hours`), preserving exact wall-clock durations for Pillar rewards, staking locks, and `Zeno-L2` `WithdrawalDelayMin` / `DeploymentExpiryWindow`!
+
+---
+
+## 3. Algorithm 1: Serial-Equivalent `ProjectVirtualMomentum` (`C06`, `H02` Fixes)
+
+```text
+ALGORITHM 1: ProjectVirtualMomentum(parentStore, coalescedUnits[], nextHeight) -> DetailedMomentum (v4)
+-------------------------------------------------------------------------------------------------------
+1. CANONICAL SUB-DAG & CANONICAL-ONLY AUTHOR BITMAP (FIXES C06!):
+   SubDAG = concatenation of u in coalescedUnits[].ordered_vertices (already deduplicated in causal order)
+   // C06 FIX: Equivocation check inspects ONLY vertices & signed EquivocationProofs INSIDE SubDAG!
+   // Local out-of-cut gossip MUST NEVER influence authorBits or Momentum.Hash!
+   equivAuthors = { a | exists u1 != u2 in SubDAG with u1.round == u2.round and u1.author == a }
+                  union { proof.author | proof in SubDAG.embedded_equivocation_proofs }
+   authorBits   = CanonicalBitset({ u.author | u in SubDAG and u.author not in equivAuthors })
+
+2. DEDUPLICATE & CONTIGUITY FILTER:
+   Extract possessed VerifiedWorkerBatches in exact SubDAG order; keep first b per (b.Address, b.Height)
+   not yet confirmed in parentStore; retain contiguous per-Address height prefixes with valid W_ack.
+
+3. KAHN CAUSAL TOPOLOGICAL ORDERING & SERIAL ORACLE EQUIVALENCE (FIXES H02!):
+   Build DAG D = (V_cand, E_dep) over intra-account (h -> h+1) and cross-account (Send -> Receive) edges.
+   Pop ReadyQueue in canonical 60-byte AccountHeader.Bytes() min-heap order.
+   // H02 INVARIANT: Parallel 256-striped AccountPool (F1) MUST produce byte-identical StatePatch,
+   // ChangesHash, StateRoot, rejection set, Plasma state, and Zeno Settlement ordinals to Serial Oracle F0!
+   Apply valid user blocks onto stagedOverlay; deterministically exclude failed blocks & dependents.
+
+4. DETERMINISTIC EMBEDDED CONTRACT AUTO-RECEIVE (INCLUDING SETTLEMENT #13):
+   For each contractAddr in CanonicalEmbeddedAddresses[0..12]:
+     Execute bounded auto-receives & Update cranks deterministically at TimestampUnix.
+
+5. ATOMIC PEBBLE COMMIT (FIXES H03!):
+   Compute ChangesHash, fold smt-v1 StateRoot, assemble Momentum v4, and commit
+   (Momentum v4 + AccountBlocks + StatePatch + NodeTree + durable_executed_ordinal)
+   in ONE atomic pebble.Batch(Sync: true) BEFORE calling adapter.ack_persisted()!
+```
+
+---
+
+## 4. Exact Wire Schemas (`Momentum v3` `Zeno-L2` Parity & `Momentum v4`)
+
+### 4.1 Preserving Legacy Protobuf Types & `Zeno-L2` `Momentum v3` (`Stage 1`)
+Addressing the `Frontier` `RFC-05` reconciliation finding (`[R26 line 2054]`):
+* **`Momentum Version = 3` (`StateRootSpork`)** is **100% identical** to [`digitalSloth/go-zenon/chain/nom/momentum.go`](https://github.com/digitalSloth/go-zenon/blob/2835c436b197fece5c76adf4ba8dc1decca2e3ea/chain/nom/momentum.go): it appends raw `StateRoot[32]` (`208-byte` `ComputeHash()` preimage) and preserves nested `HashProto` / `AddressProto` messages on legacy protobuf tags `3`, `4`, and `9`!
+* **`Momentum Version = 4` (`MetaDagSpork`)** adds the Meta-DAG anchor & `MomentumQC` seal fields at tags `15..19` without reinterpreting `Version = 3`:
 
 ```protobuf
 message MomentumQCProto {
   uint64 epoch = 1;
-  bytes signer_bitmap = 2;          // Bitset over active epoch committee P_E (<= 32 B for 256 Pillars)
-  bytes agg_bls_signature = 3;      // 96-byte aggregated BLS12-381 G2 signature (>= ζ_E stake)
-  bytes frost_schnorr_sig = 4;      // Optional 64-byte BIP-340 Schnorr threshold sig (checkpoint heights)
+  bytes signer_bitmap = 2;             // Active P_E bitset (>= ζ_E stake)
+  bytes agg_bls_signature = 3;         // 96B aggregated BLS12-381 G2 seal over Momentum.Hash
+  bytes frost_schnorr_sig = 4;         // Optional 64B BIP-340 Schnorr sig on BTC checkpoint heights
 }
 
 message MomentumProto {
-  uint64 version = 1;               // 1=Legacy, 2=DynamicPlasma, 3=FastFinality, 4=MomentumMahi
+  uint64 version = 1;                  // 1=Origin, 2=DynamicPlasma, 3=StateRootSpork (Zeno-L2), 4=MetaDagSpork
   uint64 chain_identifier = 2;
-  bytes hash = 3;                   // 32B SHA3-256
-  bytes previous_hash = 4;          // 32B SHA3-256
+  HashProto hash = 3;                  // Preserves legacy nested HashProto!
+  HashProto previous_hash = 4;         // Preserves legacy nested HashProto!
   uint64 height = 5;
-  uint64 timestamp = 6;             // Seconds (TimestampUnixMs / 1000 in v4)
+  uint64 timestamp = 6;                // Strict integer Unix seconds (ZVM Engine API safe!)
   bytes data = 7;
   repeated AccountHeaderProto content = 8;
-  bytes changes_hash = 9;           // 32B canonical Patch.Dump() SHA3-256
-  bytes public_key = 10;            // 32B Ed25519 in v1..v3; empty in v4
-  bytes signature = 11;             // 64B Ed25519 in v1..v3; empty in v4
-  uint64 next_fusion_price = 12;    // v2+
-  uint64 next_work_price = 13;      // v2+
+  HashProto changes_hash = 9;          // Preserves legacy nested HashProto!
+  bytes public_key = 10;               // Populated in v1..v3; empty in v4
+  bytes signature = 11;                // Populated in v1..v3; empty in v4
+  uint64 next_fusion_price = 12;       // v2+
+  uint64 next_work_price = 13;         // v2+
 
-  // Added in Version = 3 (Phase A — FastFinalitySpork):
-  bytes state_root = 14;            // 32B full-depth-256 SHA3-256 Sparse Merkle Tree root
-  MomentumQCProto parent_qc = 15;   // BFT Quorum Certificate finalizing (height - 1)
+  // Version = 3 (Stage 1 — StateRootSpork, byte-identical to Zeno-L2 / digitalSloth):
+  HashProto state_root = 14;           // 32B frozen smt-v1 SHA3-256 Sparse Merkle Tree root
 
-  // Added in Version = 4 (Phase B — MomentumMahiSpork):
-  uint64 timestamp_ms = 16;         // Strictly monotonic millisecond timestamp
-  uint64 dag_epoch = 17;
-  uint64 anchor_round = 18;
-  bytes anchor_vertex_hash = 19;    // 32B committed DagVertex hash
-  bytes author_bitmap = 20;         // Participating Pillars for EpochStats rewards
+  // Version = 4 (Stage 2 — MetaDagSpork, Momentum-Mahi v5):
+  uint64 dag_epoch = 15;
+  uint64 terminal_unit_ordinal = 16;   // Canonical LEDGER output unit ordinal
+  HashProto unit_semantic_digest = 17; // 32B witness-excluded semantic cut digest (HR-12)
+  bytes author_bitmap = 18;            // SubDAG-canonical participating Pillars (C06)
+  MomentumQCProto seal_qc = 19;        // Seal outside ComputeHash(), verified by VerifySeal
 }
 ```
 
-#### Stack-Allocated `Momentum.ComputeHash()` Preimage (`v3` & `v4`)
-Extending `go-zenon-v1/internal/nom/momentum.go:132` (`160 B` in v1, `176 B` in v2):
-* **Version `3` (`208 bytes`):** Appends `StateRoot[32]` at bytes `[176:208]`. (`parent_qc` is seal data, excluded from `ComputeHash` just as `PublicKey`/`Signature` are excluded in v1/v2, and verified by `SealVerifier.VerifySeal`.)
-* **Version `4` (`264 bytes` + `SHA3(author_bitmap)` = `296 bytes`):** Appends `be_u64(TimestampMs)`, `be_u64(DagEpoch)`, `be_u64(AnchorRound)`, `AnchorVertexHash[32]`, and `SHA3-256(AuthorBitmap)[32]`—retaining `go-zenon-v1`'s **zero-heap-allocation** `KeccakSponge` stack hash!
-
----
-
-## 3. `AccountBlock` v2 & `Equi-X` Client PoW (`internal/pow`)
-
-In `LegacyDposV1`, `AccountBlock.Nonce` is fixed at `8 bytes` (`SHA3-256(Nonce[8] || SHA3(Address || PreviousHash))`). Notice in `protobuf.proto` tag 18 (`bytes nonce = 18`), the wire type is **already variable-length `bytes`**!
-
-Under `EquiXSpork` (`AccountBlock.Version == 2`):
-1. **Nonce Layout (`24 bytes` when `Difficulty > 0`; `0` or `8` zero bytes when `Difficulty == 0`):**
-   * `Nonce[0..8]`: 8-byte client salt (`le_u64` counter).
-   * `Nonce[8..24]`: 16-byte **`Equi-X` solution** (`8 × uint16` little-endian indices of `Equihash(60, 3)` over `HashX` `[R7, R8]`).
-2. **Challenge & Target Verification (`CheckEquiXPoW`):**
-   ```text
-   challengeSeed = SHA3-256("ZNN_EQUIX_V1" || be_u64(ChainIdentifier) || Address[20] || PreviousHash[32] || Nonce[0..8])
-   1. Synthesize deterministic register-only HashX function F_seed from challengeSeed (~2 MiB scratchpad; ~25 µs).
-   2. Verify the 8 Equi-X indices in Nonce[8..24] satisfy canonical tree-ordering and XOR-sum zero constraints (~15 µs).
-   3. Compute proofDigest = SHA3-256(challengeSeed || Nonce[8..24]) and check le_u64(proofDigest[0..8]) >= GetTargetByDifficulty(Difficulty).
-   ```
-3. **Why This Matters:** Verification takes **~50 µs** (300× faster and 128× less RAM than RandomX `[R7]`), enabling Sentinels and Pillars to verify **20,000+ feeless PoW blocks/sec per core** while keeping CPU/GPU/ASIC asymmetry low for mobile and browser `Syrius` wallets.
+### 4.2 `AccountBlock` v2 & `Equi-X` Feeless Client PoW (`internal/pow`)
+Unchanged from `v4`: under `EquiXSpork` (`AccountBlock.Version == 2`), `Nonce` (`24 B` when unfused: `8 B` salt + `16 B` `Equi-X` solution `[R7, R8]`) verifies in **`~50 µs` (`2 MiB` scratchpad)**, enabling Raspberry Pi 5 Pillars and Sentinels to verify thousands of feeless PoW blocks/sec without RandomX's `256 MiB` RAM bottleneck.

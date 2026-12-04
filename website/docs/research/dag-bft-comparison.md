@@ -1,79 +1,79 @@
 ---
 id: dag-bft-comparison
-title: Narwhal/Tusk vs. Mysticeti vs. Mahi-Mahi
-sidebar_label: DAG-BFT Comparison
+title: Steelhead, Mahi-Mahi, Bluestreak & Starfish Evaluation
+sidebar_label: DAG-BFT & Bluestreak Comparison
 ---
 
-# Comparative Evaluation: Narwhal & Tusk, Bullshark, Mysticeti, and Mahi-Mahi
+# Comparative Evaluation: Narwhal/Tusk, Mysticeti, Starfish, Bluestreak, Mahi-Mahi & Steelhead
 
-This chapter evaluates the three generations of modern DAG-based Byzantine Fault Tolerant (BFT) consensus protocols and shows why **Zenon's Dual Ledger** unlocks a cleaner dual-path consensus design than even Sui's object model.
+This chapter evaluates all four modern families of DAG-based Byzantine Fault Tolerant (BFT) consensus protocols against Zenon's **two mandatory requirements**:
+1. **Asynchronous Liveness (`Whitepaper §IV-B`):** Guaranteed progress under adaptive network delays and targeted leader DDoS without timeout tuning.
+2. **Sovereign Commodity Validation (`RFC-00`):** Operating within a **Raspberry Pi 5 (`100 Mbps` down / `25 Mbps` up, `≤ 15 Mbps` framed control plane)** across `100–400+` Pillars.
 
 ---
 
-## 1. Generation 1: Certified DAGs (Narwhal & Tusk `[R2]`, Bullshark `[R3]`)
+## 1. Dense vs. Compact-Dense vs. Sparse DAG Topologies
 
-Traditional leader-based BFT protocols (PBFT, Tendermint, HotStuff) bundle bulk transaction gossip inside single-leader consensus rounds, bottlenecking bandwidth on one validator. **Narwhal** (Danezis, Kokoris-Kogias, Sonnino, Spiegelman — EuroSys 2022 `[R2]`) solved throughput scaling by splitting each validator into:
-* **Workers:** Continuously stream raw transaction batches and emit 32-byte `BatchDigest` hashes.
-* **Primary:** Constructs a round-indexed DAG of lightweight block headers referencing `BatchDigest`s.
+![DAG Ancestry Topologies: Raw Dense vs. Compact-Dense vs. Bluestreak Sparse](/img/dag/dense-vs-compact-vs-sparse.svg)
 
-However, Narwhal builds a **Certified DAG**:
-1. In round `r`, each Primary broadcasts a `Header` referencing `≥ 2f + 1` **Certificates** from round `r - 1`.
-2. Peers validate the header and return individual signatures to the author.
-3. The author aggregates `2f + 1` signatures into an explicit **Quorum Certificate (`Certificate`)** and broadcasts that certificate before round `r + 1` can reference it.
+A pivotal insight from `Frontier` Paper 02 (*Dense vs. Sparse* `[R27]`) and IOTA's **Bluestreak** paper (`ePrint 2026/898` `[R32]`) is separating **logical causal ancestry** from **wire serialization**:
 
-### Why Certified DAGs Lose on Latency and CPU
-* **2–3 Network Hops Per Single DAG Round:** Reliable Broadcast per vertex (`propose → vote → certificate`) costs `2–3Δ` message delays *per round*.
-* **Tusk** (`[R2]`, asynchronous 3-round waves with threshold random coin) takes **`6–9Δ` (~2,500–3,000 ms WAN)** to commit.
-* **Bullshark** (`[R3]`, ACM CCS 2022, 2-round deterministic anchor waves in partial synchrony) still takes **`4–6Δ` (~1,500–2,000 ms WAN)**.
-* **Signature Amplification:** Every Pillar must sign and verify certificates for *every other Pillar* on *every round*, burning substantial CPU even at low transaction volume.
+* **Why Raw Explicit Dense DAGs Fail at Scale (`H09`):** In upstream `MystenLabs/mysticeti`, each vertex serializes `q = floor(2N/3) + 1` parent references at `32–56 bytes` each. At `N = 400` Pillars and `4 Hz`, parent references alone consume **`125–222 Mbps` per Pillar**—exceeding a `25 Mbps` residential uplink by nearly `10×`.
+* **Two Ways Below `4 Mbps` at `N = 400`:**
+  1. **Authenticated Compact-Dense (`50B` Bitmap + `32B` Ordered Root):** Replaces `267` explicit hashes with a `50-byte` `r - 1` authority bitmap plus a `32-byte` `OrderedParentRoot` (`IZ/parents/v2` `[R30]`). Control bandwidth drops **`~50×` to `3.55 Mbps`** (`0.75 Mbps` at `N = 100`) with **zero change to logical dense quorum edges** and **zero single-leader burst**!
+  2. **Leader-Concentrated Sparse (`Bluestreak`, `ePrint 2026/898` `[R32]`):** Ordinary blocks carry **at most 2 parent references** (`self` + optional vote for previous leader, `O(1)` `~256–320 B` regardless of committee size!), concentrating `O(N)` tip ancestry into **1 designated leader block per round** (`~75%` metadata cut on IOTA's committee size; `~97%` vs. raw explicit Mysticeti at `N = 400`).
 
-:::warning Verdict on Narwhal & Tusk
-**Retain** Narwhal's Worker/Primary batch-digests separation (mapped natively onto **Sentinels** and **Pillars**). **Reject** explicit per-vertex Quorum Certificates, Tusk's 3-certified-round waves, and Bullshark.
+---
+
+## 2. Protocol-by-Protocol Technical Evaluation
+
+### 2.1 Certified Asynchronous DAGs: `Narwhal + Tusk` `[R2]` & `Bullshark` `[R3]`
+* **Mechanism:** Separates `Worker` payload streaming from `Primary` DAG headers, but requires **Reliable Broadcast (`2f + 1` Quorum Certificate signatures) on every vertex in every round** before round `r + 1` can reference round `r`.
+* **Verdict (`Profile P1` Control Only):** Retain the **Worker/Primary payload split** (mapped to **Sentinels + Pillars**), but reject per-vertex certification (`2–3Δ` per round → **`6–9Δ ≈ 3,000 ms`** Tusk commit latency and heavy signature CPU overhead).
+
+### 2.2 Partially Synchronous Uncertified DAGs: `Mysticeti-C` `[R4]`, `Starfish-Speed` `[R33]` & `Bluestreak` `[R32]`
+
+| Candidate | Core Innovation | Strengths | Why Insufficient Alone for Zenon Mainnet |
+| :--- | :--- | :--- | :--- |
+| **`Compact Mysticeti-C`** *(NDSS '25 + IEEE S&P '26 `LiDO-DAG` fix `[R34]` + `50B` bitmap)* | Single-signed uncertified vertices (`1Δ/round`), `3Δ` (`~350 ms`) direct commit, native `u64` stake weights. | Simplest `Ed25519`-only engine; uniform `0.75–3.55 Mbps` wire load (`N=100..400`); live heritage on Sui. | **Partial synchrony only:** an adaptive BGP/DDoS attacker delaying pre-known round leaders forces repeated `Skip`s until GST (`ZDC-MM-ER-01 §1`). |
+| **`Starfish` / `Starfish-Speed`** *(`ePrint 2025/567`, `IIP-12` `[R33]`, IOTA Mainnet)* | Replaces Mysticeti's pull recovery with a **Push Pacemaker** + inline Reed-Solomon shards + strong full-data votes (`IIP-12`). | Cuts missing-parent pull requests by **`86%`** and `p99` latency by **`27%`** on IOTA Mainnet; linear `O(N)` worst-case payload push. | **Partial synchrony only**; `~2.3×` higher bytes on small `4 KB` batches; requires virtual stake-slot shard mapping (`C09`). |
+| **`Bluestreak`** *(`ePrint 2026/898` `[R32]`, Oct 2026)* | **`O(1)` (`~320 B`) ordinary block metadata** (`≤ 2` refs + cert claims); `1` leader/round holds `O(N)` tips; `~4.5Δ` avg latency. | Best-in-class metadata scaling for **`N = 500–1,000+` validators** using only standard hashes & `Ed25519`. | **1.** Partial synchrony only (no async coin proof yet).<br/>**2.** Equal-weight `n = 3f+1` preprint (no skewed-stake proof yet).<br/>**3.** Raw `13 KB` leader fanout takes `1.8–3.6s` on `25 Mbps` Pi 5 without relay tree, and pull-pacemaker can suffer withholding storms until `Sparse-Starfish-Speed` lands. |
+
+:::warning Crucial Architectural Rule (`ZDC-MM-ER-01 §9.1`)
+Because **asynchronous liveness is mandatory**, `Mysticeti-C`, `Starfish-Speed`, and `Bluestreak` **cannot** be activated standalone without an asynchronous progress mechanism. `Mysticeti-C` (`Profile C-PS`) serves as our Stage 0 partial-synchrony control, while `Bluestreak` / `Sparse-Starfish` serves as the `N > 400` sparse research track once paired with a proven weighted async coin!
 :::
 
 ---
 
-## 2. Generation 2: Uncertified Partially Synchronous DAGs (Mysticeti & Mysticeti-FPC `[R4, R5]`)
-
-Deployed on Sui mainnet in 2024 `[R5]` and adopted by IOTA Rebased in 2025 `[R18]`, **Mysticeti** (Babel, Chursin, Danezis, Kichidis, Kokoris-Kogias, Koshy, Sonnino, Tian — NDSS 2025 `[R4]`) eliminated per-vertex Quorum Certificates completely:
-
-### 2.1 How `Mysticeti-C` Reaches the `3Δ` Lower Bound
-1. **Single-Signed Vertices (`1Δ` per DAG round):** Each validator signs its round-`r` block with **only its own `Ed25519` key** and broadcasts it immediately, referencing `≥ 2f + 1` vertices from round `r - 1` (including its own `r - 1` vertex).
-2. **Implicit Virtual Voting via Graph Topology:**
-   * **Round `r`:** Anchor leader `L` proposes block `B`.
-   * **Round `r + 1` (Implicit Certificate or Skip Pattern):** Validators referencing `B` (with no conflicting equivocation from `L` in their causal past) *implicitly vote* for `B`. Once `≥ 2f + 1` stake in round `r + 1` supports `B`, they form an **implicit certificate**. Conversely, if `≥ 2f + 1` stake in round `r + 1` omits `B`, they form an irrevocable **`SkipPattern`** (proving by quorum intersection that `B` can never obtain a certificate).
-   * **Round `r + 2` (`3Δ` Commit):** Once `≥ 2f + 1` stake in round `r + 2` references `≥ 2f + 1` supporters of `B`, `B` is **committed in `3Δ` (~390–500 ms WAN)**—the theoretical lower bound for partially synchronous BFT!
-3. **Multi-Leader Pipelining:** Designating `k` anchor slots in **every** round commits multiple blocks per round smoothly, gracefully bypassing crashed leaders via `SkipPattern`.
-
-### 2.2 How Sui Uses `Mysticeti-FPC` (Woven FastPath)
-In Sui, state is partitioned into **Owned Objects** (mutated by a single owner address) and **Shared Objects** (DEX pools, orderbooks).
-* Owned objects do **not** require global total ordering relative to other users—only **non-equivocation** (preventing the owner from double-spending the same object version).
-* **Mysticeti-FPC** (`[R4, R5]`) weaves FastPath directly into the uncertified DAG: a client sends an owned-object transaction to one validator (*Transaction Driver*), which embeds it in round `r`. As soon as `≥ 2f + 1` stake in round `r + 1` references that vertex without seeing a conflicting spend, the transaction finalizes in **`2Δ` (~150–250 ms WAN)**—*before* `3Δ` shared consensus even finishes!
-
-### 2.3 The One Limitation of Pure Mysticeti
-Mysticeti's **safety** is 100% asynchronous (pure quorum intersection), **but its liveness assumes partial synchrony**. Because anchor leaders are deterministic and publicly known ahead of time, an adaptive asynchronous adversary (or targeted BGP/DDoS attacker) can delay each round's leaders until `2f + 1` other validators time out and form a `SkipPattern`—stalling shared-state commits and violating §IV-B of the Zenon whitepaper.
-
----
-
-## 3. Generation 3: Uncertified Asynchronous DAGs (Mahi-Mahi `[R6]`)
-
-Published at IEEE ICDCS 2025 (`arXiv:2410.08670` `[R6]`) by Jovanovic, Kokoris-Kogias, Kumara, Sonnino, Tennage, and Zablotchi, **Mahi-Mahi** solves the exact question Mysticeti left open: *Can an uncertified DAG achieve sub-second WAN latency and multi-leader throughput while guaranteeing liveness under worst-case full asynchrony?*
-
-* **Clockless Round Advancement (`1Δ` per round):** Validators advance from `r` to `r + 1` immediately upon receiving `≥ 2f + 1` stake of valid round-`r` blocks—**zero timeouts needed**.
+### 2.3 Pure Asynchronous Uncertified DAG: `Mahi-Mahi` (`Profile C-AS` `[R6]`)
+Published at IEEE ICDCS 2025 (`arXiv:2410.08670v2` `[R6]`) by Jovanovic, Kokoris-Kogias, Kumara, Sonnino, Tennage, and Zablotchi, **Mahi-Mahi** achieves clockless asynchronous BFT on an **uncertified DAG**:
+* **Clockless Round Advancement (`1Δ` per round):** Pillars advance from `r` to `r + 1` as soon as `≥ ζ_E` valid round-`r` stake arrives—zero timeouts.
 * **Overlapping 5-Round Waves + Retrospective Threshold Coin:**
-  * Waves span 5 uncertified rounds: `5w` (Propose) → `5w + 1` (Vote) → `5w + 2` (Boost) → `5w + 3` (Ack) → `5w + 4` (Coin Reveal).
-  * When blocks are proposed and linked across rounds `5w .. 5w + 3`, **nobody knows who the wave's coin leaders are**.
-  * At round `5w + 4`—*after* causal reachability back to round `5w` is already locked in by `≥ 2f + 1` stake—validators attach `BLS` threshold signature shares to reconstruct an unpredictable **Global Common Coin (`Coin_w`)**.
-  * `Coin_w` retrospectively elects **multiple wave leaders** at round `5w`, committing multiple blocks per wave in **`5Δ` (~650 ms WAN; `4Δ` in moderate mode)** at **100,000–350,000+ TPS** with guaranteed progress even under continuous asynchronous attack!
+  * Waves overlap across 5 rounds (`Propose → Vote → Boost → Ack → Coin Reveal`).
+  * Nobody knows who a wave's leaders are while causal edges are locked across the first 4 stages.
+  * At the reveal round, threshold `BLS12-381` coin shares reconstruct an unpredictable **`Coin_w`**, retrospectively electing multiple wave leaders and committing in **`5Δ` (`~650 ms` expected on healthy WAN)** with **probability `1` termination under arbitrary asynchronous attack**.
+* **Role in `Momentum-Mahi v5`:** Serves as **`Profile C-AS`**—both our mandatory pure-asynchronous qualification control and our **guaranteed mainnet fallback engine** if `Steelhead`'s adaptive layer ever fails a qualification gate.
 
 ---
 
-## 4. Why Zenon's Dual Ledger + Momentum-Mahi Is Cleaner Than Both
+### 2.4 Adaptive Shared-DAG Asynchronous Hybrid: `Steelhead` (`Profile B` `[R31]`)
+Published in September 2026 (`arXiv:2609.30163v2` `[R31]`) **by the Mysticeti and Mahi-Mahi authors themselves** (de Angeli, Jovanovic, Kokoris-Kogias, Legner, Sonnino, accompanied by mechanized Lean 4 safety/liveness proofs), **Steelhead** solves the exact composition problem that `Momentum-Mahi v4` attempted by hand:
 
-| Architectural Dimension | Sui (`Move` + `Mysticeti-FPC`) | Mahi-Mahi Standalone | **Zenon (`go-zenon-v1` + `Momentum-Mahi`)** |
-| :--- | :--- | :--- | :--- |
-| **How FastPath vs. Shared Path Is Separated** | Application developers must manually split smart-contract structs into `OwnedObject` vs. `SharedObject`. | No FastPath; all transactions wait `4–5Δ` (~650 ms) for wave commit. | **Protocol-Native Split:** User `AccountBlock` chains (`UserSend`, `UserReceive`) *are* single-owner lattices (`2Δ ≈ 200 ms`); Embedded Contract Mailboxes *are* shared queues (`3Δ / 5Δ`). |
-| **Benign WAN Shared Latency** | **`3Δ` (~400 ms)** | `4–5Δ` (~650 ms) | **`3Δ` (~400 ms)** via Mysticeti-C optimistic anchors on rounds `5w+1..5w+3`. |
-| **Under Targeted Leader DDoS / Asynchrony** | Liveness stalls or degrades during timeout backoff. | **`5Δ` (~650 ms)** clockless coin progress. | **`5Δ` (~650 ms)** seamless Mahi-Mahi `BLS12-381` coin commit on round `5w`—zero timeout tuning! |
-| **Worker Dissemination Tier** | Validator-operated workers only. | Validator-colocated workers. | **Incentivized Sentinel Nodes** (`MempoolDisseminator` + 2D Reed-Solomon DAS shards). |
-| **Legacy Compatibility** | Custom Move object runtime. | Raw DAG log. | Deterministic **`ProjectVirtualMomentum`** (`Momentum` v4) — 100% compatible with Zenon's VM, Dynamic Plasma, 12 contracts, and 78 RPCs. |
+1. **Two Disjoint Reading Domains Over One Dense Uncertified DAG (`ZDC-MM-ER-01 §7`):**
+   * **`LEDGER` Domain:** Assigns period `k_j ∈ [1, maxPeriod]` to each interval `j`. When the network is healthy (`k_j > 1`), `k_j - 1` out of `k_j` slots commit optimistically in **`3Δ` (`~350 ms`) via Mysticeti-C** with **zero threshold coin shares** on those rounds!
+   * **`CONTROL(scan_id)` Domain:** Runs an isolated asynchronous Mahi-Mahi control scan over interval `j` that **never emits ledger transactions**. It purely observes whether the agreed `LEDGER` cursor advanced within the pivot's causal window.
+2. **Deterministic, Clock-Free Adaptation:**
+   * If an asynchronous attacker delays optimistic leaders so agreed `LEDGER` output stalls within interval `j`, `Steelhead` deterministically sets **`k_{j+1} = 1` (`100%` Mahi-Mahi asynchronous coin mode)** at the next interval boundary—without consulting local wall clocks, local execution queues, or extra mode-change votes!
+   * Once healthy progress resumes, deterministic scoring + hysteresis step `k` back up smoothly.
+
+---
+
+## 3. Summary Decision Matrix (`Momentum-Mahi v5`)
+
+| Candidate Profile | Healthy Latency | Under Async / BGP Attack | Control Wire (`N=400`, `50B` Bitmap) | `v5` Disposition |
+| :--- | :--- | :--- | :--- | :--- |
+| **`Profile B`: Source-Native `Steelhead`** + Ordered `50B` Bitmap | **`3Δ` (`~350 ms`)** | **`5Δ` Coin Guaranteed** (`k → 1`) | **`0.75 – 3.55 Mbps`** | **#1 Primary `Momentum-Mahi v5` Engine** |
+| **`Profile C-AS`: Source-Native `Mahi-Mahi`** + Ordered `50B` Bitmap | `4–5Δ` (`~550–650 ms`) | **`5Δ` Coin Guaranteed** | **`0.75 – 3.55 Mbps`** | **#2 Guaranteed Pure-Async Fallback** *(ships if `B` fails any `G1–G8` gate)* |
+| **`Profile C-PS` / `Q3`: `Mysticeti-C` & `Starfish-Speed`** | `3–4Δ` (`~350–450 ms`) | Stalls until GST | `0.75 – 3.55 Mbps` | **Stage 0 Testbed Controls Only** *(ineligible alone)* |
+| **`Profile P3`: `Bluestreak` Sparse DAG** | `4.5Δ` (`~450 ms`) | Stalls until GST | `~3.78 Mbps` (`O(1)` ordinary) | **Stage 3 `N > 400` Research Horizon** *(awaits weighted async coin proof)* |
+| **`Profile A`: Retired `v4` Custom Hybrid** | N/A | N/A (`C01–C05` defects) | `177+ Mbps` (explicit) | **Negative-Test Harness Only** |

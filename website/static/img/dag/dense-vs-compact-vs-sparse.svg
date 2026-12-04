@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-labelledby="dag-title dag-desc">
+  <title id="dag-title">DAG Ancestry Topologies: Raw Dense vs. Compact-Dense vs. Bluestreak Sparse</title>
+  <desc id="dag-desc">Side-by-side comparison at N=400 Pillars and 4 Hz showing why Raw Dense Mysticeti (177+ Mbps) exceeds residential caps, while Ordered Compact-Dense (3.55 Mbps) and Bluestreak Sparse (3.78 Mbps) both fit comfortably inside a 15 Mbps control plane.</desc>
+  <defs>
+    <linearGradient id="dagBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d100d"/>
+      <stop offset="100%" stop-color="#10151b"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="388" rx="12" fill="url(#dagBg)" stroke="#262c26" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="34" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.1">DAG ANCESTRY &amp; WIRE METADATA AT N = 400 PILLARS (4 HZ)</text>
+  <text x="32" y="58" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="19" font-weight="700">Solving Metadata Bloat Without Surrendering Asynchronous Liveness</text>
+
+  <!-- PANEL 1: RAW DENSE -->
+  <rect x="28" y="80" width="288" height="284" rx="10" fill="#181314" stroke="#d40037" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="44" y="106" fill="#ff5c82" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">1 · RAW DENSE (EXPLICIT REFS)</text>
+  <text x="44" y="128" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="15.5" font-weight="700">Uncompressed Mysticeti</text>
+
+  <!-- Dense mesh illustration -->
+  <g stroke="#6b444d" stroke-width="1" opacity="0.8">
+    <line x1="76" y1="158" x2="76" y2="216"/><line x1="76" y1="158" x2="140" y2="216"/><line x1="76" y1="158" x2="204" y2="216"/><line x1="76" y1="158" x2="268" y2="216"/>
+    <line x1="140" y1="158" x2="76" y2="216"/><line x1="140" y1="158" x2="140" y2="216"/><line x1="140" y1="158" x2="204" y2="216"/><line x1="140" y1="158" x2="268" y2="216"/>
+    <line x1="204" y1="158" x2="76" y2="216"/><line x1="204" y1="158" x2="140" y2="216"/><line x1="204" y1="158" x2="204" y2="216"/><line x1="204" y1="158" x2="268" y2="216"/>
+    <line x1="268" y1="158" x2="76" y2="216"/><line x1="268" y1="158" x2="140" y2="216"/><line x1="268" y1="158" x2="204" y2="216"/><line x1="268" y1="158" x2="268" y2="216"/>
+  </g>
+  <g fill="#ff5c82">
+    <circle cx="76" cy="158" r="7"/><circle cx="140" cy="158" r="7"/><circle cx="204" cy="158" r="7"/><circle cx="268" cy="158" r="7"/>
+    <circle cx="76" cy="216" r="7"/><circle cx="140" cy="216" r="7"/><circle cx="204" cy="216" r="7"/><circle cx="268" cy="216" r="7"/>
+  </g>
+
+  <text x="44" y="250" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• 267 × (32B–56B) refs per block</text>
+  <text x="44" y="269" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• ~15.1 KB control vertex at N=400</text>
+  <text x="44" y="288" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• O(N³) cubic all-to-all wire growth</text>
+  <rect x="44" y="306" width="256" height="42" rx="7" fill="#120c0d" stroke="#52202b"/>
+  <text x="172" y="331" text-anchor="middle" fill="#ff5c82" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="700">✗ 177 – 222 Mbps (Exceeds Pi 5)</text>
+
+  <!-- PANEL 2: COMPACT DENSE (MOMENTUM-MAHI V5) -->
+  <rect x="336" y="80" width="288" height="284" rx="10" fill="#131a15" stroke="#4fd166" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="352" y="106" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">2 · COMPACT-DENSE (V5 PRIMARY)</text>
+  <text x="352" y="128" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="15.5" font-weight="700">Steelhead / Mahi + 50B Bitmap</text>
+
+  <!-- Compact dense illustration: full logical quorum compressed into tiny pill -->
+  <g stroke="#2d5936" stroke-width="1" stroke-dasharray="3 2">
+    <line x1="384" y1="158" x2="480" y2="187"/><line x1="448" y1="158" x2="480" y2="187"/><line x1="512" y1="158" x2="480" y2="187"/><line x1="576" y1="158" x2="480" y2="187"/>
+    <line x1="480" y1="187" x2="384" y2="216"/><line x1="480" y1="187" x2="448" y2="216"/><line x1="480" y1="187" x2="512" y2="216"/><line x1="480" y1="187" x2="576" y2="216"/>
+  </g>
+  <rect x="412" y="176" width="136" height="22" rx="11" fill="#172c1d" stroke="#4fd166"/>
+  <text x="480" y="191" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="9.5" font-weight="700">50B Bitmap + 32B Root</text>
+  <g fill="#4fd166">
+    <circle cx="384" cy="158" r="7"/><circle cx="448" cy="158" r="7"/><circle cx="512" cy="158" r="7"/><circle cx="576" cy="158" r="7"/>
+    <circle cx="384" cy="216" r="7"/><circle cx="448" cy="216" r="7"/><circle cx="512" cy="216" r="7"/><circle cx="576" cy="216" r="7"/>
+  </g>
+
+  <text x="352" y="250" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Preserves full Steelhead/Mahi async</text>
+  <text x="352" y="269" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• 242–370 B vertex (171× ref savings)</text>
+  <text x="352" y="288" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Uniform load (zero leader spike)</text>
+  <rect x="352" y="306" width="256" height="42" rx="7" fill="#0d1710" stroke="#4fd166" stroke-opacity="0.5"/>
+  <text x="480" y="331" text-anchor="middle" fill="#4fd166" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="700">✓ 0.75 – 3.55 Mbps (Async Live!)</text>
+
+  <!-- PANEL 3: BLUESTREAK SPARSE -->
+  <rect x="644" y="80" width="288" height="284" rx="10" fill="#13171e" stroke="#006aff" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="660" y="106" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="700">3 · SPARSE DAG (N &gt; 400 HORIZON)</text>
+  <text x="660" y="128" fill="#f2f5f2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="15.5" font-weight="700">Bluestreak (Leader-Rich)</text>
+
+  <!-- Sparse illustration matching user screenshot: 1 green leader column + sparse ordinary links -->
+  <g stroke="#3a4c63" stroke-width="1.2">
+    <line x1="756" y1="158" x2="756" y2="216"/><line x1="820" y1="158" x2="820" y2="216"/><line x1="884" y1="158" x2="884" y2="216"/>
+    <line x1="756" y1="158" x2="692" y2="216"/><line x1="820" y1="158" x2="692" y2="216"/><line x1="884" y1="158" x2="692" y2="216"/>
+  </g>
+  <g stroke="#4fd166" stroke-width="1.8">
+    <line x1="692" y1="158" x2="692" y2="216"/>
+    <line x1="692" y1="158" x2="756" y2="216"/>
+    <line x1="692" y1="158" x2="820" y2="216"/>
+    <line x1="692" y1="158" x2="884" y2="216"/>
+  </g>
+  <circle cx="692" cy="158" r="8" fill="#4fd166"/><circle cx="692" cy="216" r="8" fill="#4fd166"/>
+  <g fill="#6d86a6">
+    <circle cx="756" cy="158" r="7"/><circle cx="820" cy="158" r="7"/><circle cx="884" cy="158" r="7"/>
+    <circle cx="756" cy="216" r="7"/><circle cx="820" cy="216" r="7"/><circle cx="884" cy="216" r="7"/>
+  </g>
+
+  <text x="660" y="250" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• O(1) ~320B ordinary blocks (≤2 refs)</text>
+  <text x="660" y="269" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• 1 leader/round holds O(N) ancestry</text>
+  <text x="660" y="288" fill="#c2ccc2" font-family="'Space Grotesk', system-ui, sans-serif" font-size="12">• Partial sync only (needs async proof)</text>
+  <rect x="660" y="306" width="256" height="42" rx="7" fill="#0d1218" stroke="#284266"/>
+  <text x="788" y="331" text-anchor="middle" fill="#529dff" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="700">~3.78 Mbps Avg (Partial Sync)</text>
+</svg>

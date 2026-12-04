@@ -1,62 +1,55 @@
 ---
 id: go-zenon-v1-blueprint
-title: go-zenon-v1 Implementation Blueprint
+title: go-zenon-v1 Implementation Blueprint (v5)
 sidebar_label: go-zenon-v1 Blueprint
 ---
 
-# `0x3639/go-zenon-v1` Implementation Blueprint
+# `0x3639/go-zenon-v1` Implementation Blueprint (`v5`)
 
-This chapter maps **Momentum-Mahi** (`Phase A → Phase B → Phase C`) directly onto the exact architecture, acyclic package DAG (`L0`–`L9`), lock hierarchy (`OWNERSHIP.tsv`), pure-Go `CGO_ENABLED=0` cryptography boundary, and `ConsensusSwitcher` seam already built into [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1) `[R20]`.
+This chapter maps **Momentum-Mahi v5** (`Stage 0 → Stage 1 → Stage 2 → Stage 3`) directly onto the acyclic package DAG (`L0`–`L9`), `OWNERSHIP.tsv` lock hierarchy, `RFC-03` bandwidth/memory shaper, and `ConsensusSwitcher` seam in [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1) `[R20]`, addressing Hostile Review Findings `H05`, `H08`, `H12`, and `H17` (`[R29, R30]`).
 
 ---
 
-## 1. Preserving `go-zenon-v1`'s Non-Negotiable Invariants
+## 1. Core `go-zenon-v1` Engineering Rules (`v5` Updated)
 
-Every component introduced by Momentum-Mahi **MUST** obey `go-zenon-v1`'s core engineering rules (`spec/02-ARCHITECTURE-AND-SECURITY.md`):
-
-1. **Strictly Acyclic `L0`–`L9` Package Graph (`go test ./test/dag/...`):**
-   Zero circular imports in production or `_test.go` files; packages at Layer `k` import only Layers `< k`.
-2. **Zero Mutable Process-Global State (`ProtocolParamsConfig`):**
-   All new spork IDs (`FastFinalitySporkID`, `EquiXSporkID`, `MomentumMahiSporkID`, `SentinelWorkersSporkID`), wave timing (`OptimisticGraceMs = 75`, `MinIdleRoundMs = 100`), and plasma/DKG bounds are pure value fields on `internal/common.ProtocolParamsConfig` (`internal/common/params.go:29`).
-3. **Pure-Go, Zero-CGo Consensus Cryptography (`internal/crypto` at `L0`):**
-   Keep `go.mod` at **4 direct dependencies** (`pebble/v2`, `go-libp2p`, `go-libp2p-kad-dht`, `go-multiaddr`):
-   * `FROST` (`RFC 9591` `[R9]`) builds in **~450 lines of pure Go** directly atop existing `internal/crypto/secp256k1` + `internal/crypto/bip340` (`L0`).
-   * `BLS12-381` (`internal/crypto/bls12381`, ~1,100 lines of pure Go `[6]uint64` Montgomery `F_p / F_p2 / F_p12` optimal Ate pairing + `RFC 9380` hash-to-curve `SSWU` + subgroup checks) compiles cleanly under `CGO_ENABLED=0`.
-   * `Equi-X` (`internal/pow/equix`, ~600 lines of pure Go register-program `HashX` interpreter + `Equihash(60,3)` solver/verifier `[R7]`) requires zero assembly or CGo.
-4. **Historical Alphanet Parity (`1 → H_cutover`):**
-   `LegacyDposV1` remains 100% untouched below `FastFinalitySpork` / `MomentumMahiSpork` enforcement heights, preserving `0` hash diffs across all `14.77M+` historical Alphanet momentums against `zenon-network/go-zenon` and `0x3639/zenon-rs`.
+1. **Strictly Acyclic `L0`–`L9` Package Graph (`go test ./test/dag/...`):** Zero circular imports; Layer `k` imports only Layers `< k`.
+2. **Zero Mutable Process-Global State (`ProtocolParamsConfig`):** All spork IDs (`StateRootSporkID`, `EquiXSporkID`, `MetaDagSporkID`, `OffchainExecutionSporkID`), resource caps (`ResourceManifest`), and `Steelhead` interval bounds live on `internal/common.ProtocolParamsConfig`.
+3. **Audited Consensus Cryptography (`H05` Fix):**
+   * Retain `go-zenon-v1/internal/crypto` (`Ed25519`, `secp256k1`, `BIP-340`, `Keccak`/`SHA3-256`) verified against differential test vectors.
+   * For `BLS12-381` (`RFC 9380` `SSWU` + `POP` + quantized virtual-share ADKG) and optional `SettlementContract` `Groth16` SNARK verification, integrate the **independently audited pure-Go `consensys/gnark-crypto` (`CGO_ENABLED=0`)** library `[R39]` (plus RFC 9591 `FROST` test vectors)—never sacrificing cryptographic assurance for line-count minimalism (`H05`).
+4. **Sovereign Raspberry Pi 5 Compliance (`H08` & `H12` Fix):**
+   * Upgrade `internal/protocol/budget.go` from per-peer `16 MiB/s` (`134 Mbps`) post-allocation accounting (`C-05/C-11`) to a **node-wide root sliding-window shaper (`25 Mbps` TX / `100 Mbps` RX, `<= 15 Mbps` control, `Class 0` `2+2 Mbps` protected recovery floor)** reserving worst-case wire & RAM bytes *before* response construction (`[R30 §3.1]`).
+5. **100% Historical Replay Parity (`1 → H_cutover - 1`):** `LegacyDposV1` (`Momentum v1/v2`) remains bit-for-bit untouched below activation heights.
 
 ---
 
 ## 2. Updated `L0`–`L9` Acyclic Package Map
 
 ```text
-Layer 0:  internal/common          (+ 4 new SporkIDs & DAG params in ProtocolParamsConfig)
-          internal/crypto          (+ bls12381.go, frost_bip340.go; stdlib-only!)
-Layer 1:  internal/types           (+ DagVertexRef, BatchDigest, QCBitset)
-          internal/trie/smtcore    (NEW: Frozen path-based depth-256 SHA3-256 SMT core)
-          internal/storage         (Pebble v2 VersionedStore + 256-way StripedOverlay)
-Layer 2:  internal/codec           (Iterative Protobuf/RLP/ABI codecs for v3/v4 schemas)
-          internal/nom             (Momentum v3/v4 StateRoot + MomentumQC; AccountBlock v2 24B Nonce)
-          internal/wallet          (+ BLS12-381 & FROST key derivation from SLIP-0010 / BIP-39)
-          internal/p2p             (+ /znn/dag/vertex/1, /znn/dag/batch/1, /znn/dag/sync/1 streams)
-Layer 3:  internal/pow             (+ equix.go: CheckEquiXPoW & SolveEquiXPoW)
-Layer 4:  internal/chain           (256-striped AccountPool, FastPathIndex, L1 StateTree adapter)
-Layer 5:  internal/consensus       (engine/switcher.go -> engine/mahi/: DagStore, FastPath, Decider, Synth)
-Layer 6:  internal/vm              (Verifier FastPath fromHash + Kahn replay; contracts/{dkg,settlement})
-Layer 7:  internal/protocol        (DAG vertex/batch gossip handlers, bounded missing-parent fetcher)
-Layer 8:  internal/pillar          (Clockless DAG Round Worker, Colocated Batch Builder, QC Signer)
-          internal/rpc             (+ ledger.getFastPathStatus, ledger.getStateProof, embedded.settlement.*)
-Layer 9:  internal/node, cmd/*     (znnd, znnd state-tree prebuild, mixed-testnet-fuzzer Phase 11–14)
+Layer 0:  internal/common          (+ SporkIDs, ResourceManifest, CommitteeManifest in params.go)
+          internal/crypto          (Ed25519, secp256k1, BIP-340 + audited gnark-crypto BLS12-381 & FROST)
+Layer 1:  internal/types           (+ SettlementContract #13 z1qxemdeddedxsettlementxxxxxxxxxxqtmqrx9)
+          internal/trie/smtcore    (NEW: Frozen Zeno-L2 smt-v1 depth-256 SHA3-256 core)
+          internal/storage         (Pebble v2 VersionedStore + atomic 3-horizon batch commits)
+Layer 2:  internal/codec           (Protobuf/ABI codecs preserving nested HashProto + iz/1 envelopes)
+          internal/nom             (Momentum v3 StateRoot [Zeno parity] + v4 MetaDag; AccountBlock v2)
+          internal/wallet          (+ BLS12-381 PoP & FROST key derivation)
+          internal/p2p             (Canonical /znn/dag/{vertex,map,batch}/v1 + /znn/archive/manifest/v1)
+Layer 3:  internal/pow             (+ equix.go: CheckEquiXPoW & SolveEquiXPoW ~50 µs verifier)
+Layer 4:  internal/chain           (Serial Oracle F0 + 256-striped AccountPool F1 + L1 StateTree adapter)
+Layer 5:  internal/consensus       (ZDC-MM-ER-01 Adapter + Steelhead [Profile B] + Mahi-Mahi [Profile C-AS])
+Layer 6:  internal/vm              (Kahn replay; contracts/{pillar,dkg,settlement} — Zeno-L2 optional #13)
+Layer 7:  internal/protocol        (25 Mbps sliding-window root shaper, Class-0 MAP_REPLY, D1 sidecar IPC)
+Layer 8:  internal/pillar          (Clockless DAG worker, 50B bitmap encoder, quantized BLS coin signer)
+          internal/rpc             (+ ledger.getProof, ledger.getStateRoot, embedded.settlement.*)
+Layer 9:  internal/node, cmd/*     (znnd, znnd-sentinel-d1, znnd state-tree prebuild, fuzzer Phases 11–15)
 ```
 
 ---
 
-## 3. Upgrading `internal/consensus/engine/seam.go` & `switcher.go`
+## 3. Upgrading `internal/consensus/engine/seam.go` (`ZDC-MM-ER-01 §3` Adapter)
 
-`go-zenon-v1` **already implements** `ConsensusSwitcher` (`internal/consensus/engine/switcher.go`), which dynamically routes `VerifySeal`, `MaxReorgDepth`, `FinalizedHeightFor`, `GetPillarWeights`, `EpochStats`, and `GetPillarDelegationsByEpoch` by momentum height!
-
-Currently, `internal/consensus/engine/seam.go:189-236` contains placeholder Narwhal & Tusk structs (`VertexHeader`, certified `Certificate`, `OrderedSubDag`). We upgrade Seam 2 & Seam 3 in `seam.go` from certified Narwhal/Tusk to uncertified **Momentum-Mahi**:
+Replacing the placeholder Narwhal/Tusk structs in `internal/consensus/engine/seam.go:189-236` with the **3-round-audited `ZDC-MM-ER-01` Engine-Neutral Adapter Contract**:
 
 ```go
 package engine
@@ -69,98 +62,80 @@ import (
 	"github.com/0x3639/go-zenon-v1/internal/types"
 )
 
-// Updated libp2p protocol IDs replacing placeholder /znn/narwhal/* IDs.
 const (
-	MomentumVersionFastFinality uint64 = 3 // Phase A: 2s Linear + BLS/FROST QC + StateRoot
-	MomentumVersionMahiDAG      uint64 = 4 // Phase B/C: Uncertified Meta-DAG Projection
+	MomentumVersionStateRoot uint64 = 3 // Stage 1: Zeno-L2 compatible StateRootSpork (10s DPoS)
+	MomentumVersionMetaDAG   uint64 = 4 // Stage 2: Momentum-Mahi v5 (1.0s PublicCut, 0 reorgs)
 
-	DagVertexProtocolID = "/znn/dag/vertex/1"
-	DagBatchProtocolID  = "/znn/dag/batch/1"
-	DagSyncProtocolID   = "/znn/dag/sync/1"
+	DagVertexProtocolID   = "/znn/dag/vertex/v1"
+	DagMapProtocolID      = "/znn/dag/map/v1"
+	DagBatchProtocolID    = "/znn/dag/batch/v1"
+	ArchiveManifestProtoID = "/znn/archive/manifest/v1"
 )
 
-// UncertifiedVertex replaces certified Narwhal Certificate (1 author Ed25519 sig, 1Δ/round).
-type UncertifiedVertex struct {
-	Version          uint32
-	ChainIdentifier  uint64
-	Epoch            uint64
-	Round            uint64
-	Author           types.Address
-	Parents          []VertexRef
-	Batches          []BatchCertificate
-	TimestampUnixMs  uint64
-	CoinShareBlsSig  []byte // 96B populated iff (Round % 5 == 0)
-	Hash             types.Hash
-	Ed25519Signature [64]byte
+type ReadingDomain uint8
+
+const (
+	DomainLedger  ReadingDomain = 1 // Authorizes canonical output units
+	DomainControl ReadingDomain = 2 // Steelhead CONTROL(scan_id) adaptation only; NEVER emits txs!
+)
+
+// CanonicalOutputUnit excludes non-unique witness bytes from SemanticDigest (HR-12).
+type CanonicalOutputUnit struct {
+	Namespace         [16]byte
+	Epoch             uint64
+	Ordinal           uint64
+	PrevSemanticHash  types.Hash
+	OrderedVertexIDs  []types.Hash
+	BatchDigests      []types.Hash
+	MedianTimestampMs uint64
+	SemanticDigest    types.Hash // Hashed WITHOUT WitnessEnvelope!
+	WitnessEnvelope   []byte     // Authenticated quorum/coin proof carried alongside
 }
 
-// FastPathObserver queries 2Δ Block-Lattice FastPath finality for pipelined UserReceive admission.
-type FastPathObserver interface {
-	IsFastPathCertified(addr types.Address, height uint64, blockHash types.Hash) bool
-	GetFastPathSend(blockHash types.Hash) (*nom.AccountBlock, bool)
+// SourceNativeOrderEngine implements ZDC-MM-ER-01 §3.2–3.8 for Profile B (Steelhead),
+// Profile C-AS (Mahi-Mahi), and Stage 0 qualification controls (Mysticeti-C / Bluestreak).
+type SourceNativeOrderEngine interface {
+	Ingest(ctx context.Context, nativeBytes []byte) error
+	DeriveNext(cursor uint64) (*CanonicalOutputUnit, bool, error) // bool == false => PENDING
+	DrainPrefix(afterDurableOrdinal uint64) ([]*CanonicalOutputUnit, error)
+	AckPersisted(durableOrdinal uint64, semanticDigest types.Hash) error
+	Recover(cp LocalCheckpoint, wal WALReader, archive ArchiveReader) error
 }
 
-// CommittedWave represents a decided anchor vertex and its deterministic uncommitted causal past.
-type CommittedWave struct {
-	Epoch           uint64
-	Anchor          *UncertifiedVertex
-	CausalSubDag    []*UncertifiedVertex // Sorted (Round ASC, Author ASC)
-	AuthorBitset    []byte               // Non-equivocating participating Pillars
-}
-
-// VirtualMomentumSynthesizer implements Algorithm 1 (Kahn causal topo-sort + inline ContractReceive).
-type VirtualMomentumSynthesizer interface {
-	SynthesizeVirtualMomentum(
+// PublicMomentumProjector coalesces committed LEDGER units into 1.0s Momentum v4 blocks
+// verified byte-for-byte against Serial Reference Executor F0 (H02, H03, H16).
+type PublicMomentumProjector interface {
+	ProjectOneSecondMomentum(
 		ctx context.Context,
 		parent *chain.MomentumStore,
-		wave *CommittedWave,
+		units []*CanonicalOutputUnit,
 	) (*nom.DetailedMomentum, error)
 }
 ```
 
-### Wiring Into `ConsensusSwitcher`
-In `internal/node/node.go`, register the upgraded engines cleanly:
-* When `FastFinalitySpork` activates (`Phase A`), `FastFinalityDposV2` verifies `Momentum.Version == 3`, `StateRoot`, and `ParentQC` (`BLS12-381` aggregate signature `>= ζ_E`), reporting `MaxReorgDepth == 0` and `FinalizedHeightFor(h) == h`.
-* When `MomentumMahiSpork` activates (`Phase B`), `MomentumMahiEngine` takes over via `ConsensusSwitcher`, validating `AnchorVertexHash`, deterministic `ProjectVirtualMomentum` equivalence, and `AuthorBitmap` → `EpochStats` mapping!
-
 ---
 
-## 4. Concurrency & Lock Hierarchy (`OWNERSHIP.tsv` Compliance)
+## 4. Concurrency, Lock Hierarchy & Crash-Safe Persistence
 
-`go-zenon-v1/OWNERSHIP.tsv` defines strict lock ranks (`L0 lifecycleMu` → `L1 chainInsertMu` → `L2 p2pMu / rpcSubMu` → `L3 peerSetMu` → `L4 apMu` → `L5 consensusMu / storeCommitMu` → `L6 leaf caches` → `L7 RingLogger`).
-
-To unlock **250,000–400,000 raw L1 `AccountBlock`s/sec** across all CPU cores without deadlocks or cross-lock races:
-
-1. **Replace Monolithic `apMu` (`L4`) With 256-Way Striped `AccountPool`:**
-   ```go
-   type StripedAccountPool struct {
-       // commitGate is RLocked by concurrent user-block admissions and
-       // exclusively Locked ONLY during VirtualMomentum Pebble batch commit.
-       commitGate sync.RWMutex               // Rank L4a
-       stripes    [256]accountStripe         // Rank L4b (indexed by addr[19])
-       fastPath   atomic.Pointer[FastPathMap]// Lock-free copy-on-write / sharded map
-   }
-   ```
-   * Admitting a user `AccountBlock` (`UserSend` or FastPath `UserReceive`) runs stateless `ComputeHash` + `Ed25519` + `Equi-X` verification **completely lock-free**, then acquires `commitGate.RLock()` + `stripes[addr[19]].mu.Lock()` to apply its `FlatOverlay` delta—allowing **up to 256 concurrent goroutines** to execute independent account-chains in parallel!
-2. **Lock-Free Offline & Incremental `StateRoot` Maintenance (`MERKLE_STATE_ASYNC_BUILD.md` `[R16]`):**
-   * Pre-spork state migration uses `znnd state-tree prebuild --data ~/.znn-v1` against a frozen Pebble checkpoint while the live node continues running, catching up the remaining delta synchronously inside `Node.Start()` before `P2P`/`RPC` start.
-   * Once `FastFinalitySpork` sets `MaxReorgDepth = 0`, `VersionedStore.Pop()` is never invoked on finalized Momentums, permanently eliminating the background reorg patch-deletion race documented in `MERKLE_STATE_ASYNC_BUILD.md`.
+1. **Serial Reference Executor (`F0`) Gates 256-Striped `AccountPool` (`F1`) (`H02` Fix):**
+   * `internal/chain/serial_oracle.go` (`F0`) defines the normative single-threaded execution state transition over Kahn-sorted `AccountBlock`s + deterministic embedded auto-receives.
+   * `StripedAccountPool` (`F1`, `Rank L4a commitGate` + `Rank L4b stripes[256]`) parallelizes stateless signature/`Equi-X` checks and disjoint account overlays, and in CI/fuzzing (`-tags verify_serial`) asserts `F1.StateRoot == F0.StateRoot && F1.ChangesHash == F0.ChangesHash` on every Momentum!
+2. **Atomic Three-Horizon Pebble Commit (`H03` & `HR-01` Fix):**
+   * Consensus intake journals signed vertices and coin shares to WAL *before* sending votes/shares.
+   * `ChainBridge` commits `(Momentum v4 + AccountBlocks + StatePatch + smt-v1 NodeTree + durable_executed_ordinal)` inside **one `pebble.Batch` with `Sync: true`** *before* invoking `engine.AckPersisted()`. If killed mid-flight, restart replays unacknowledged `CanonicalOutputUnit`s with zero skipped or double-applied blocks.
 
 ---
 
 ## 5. File-by-File Implementation Matrix (`0x3639/go-zenon-v1`)
 
-| Layer | Package / File Path | Phase | Action | Summary of Engineering Changes |
+| Layer | Package / File Path | Stage | Action | Summary of Engineering Changes |
 | :---: | :--- | :---: | :---: | :--- |
-| **L0** | `internal/common/params.go` | A, B, C | Modify | Add `FastFinalitySporkID`, `EquiXSporkID`, `MomentumMahiSporkID`, `SentinelWorkersSporkID`, `OptimisticGraceMs`, `MaxWaveLookahead`. |
-| **L0** | `internal/crypto/bls12381.go` | A | **New** | Pure-Go `BLS12-381` G1/G2 arithmetic, `SSWU` hash-to-curve, PoP verify, aggregate verify, Lagrange threshold coin recover. |
-| **L0** | `internal/crypto/frost_bip340.go` | A | **New** | Pure-Go `RFC 9591` `FROST` keygen/signing/identifiable-abort atop `secp256k1` + `bip340`. |
-| **L1** | `internal/trie/smtcore/` | A | **New** | Full-depth-256 `SHA3-256` Sparse Merkle Tree (`RootOfLeaves`, `VerifyProofByPath`, 256-bit sibling bitmap codec, parallel subtree fold). |
-| **L2** | `internal/nom/momentum.go` & `account_block.go` | A, B | Modify | Add `Momentum` v3 (`StateRoot`, `ParentQC`) & v4 (`TimestampMs`, `DagEpoch`, `AnchorRound`, `AnchorVertexHash`, `AuthorBitmap`); `AccountBlock` v2 `24B` `Nonce`. |
-| **L2** | `internal/p2p/libp2p/` | B, C | Modify | Register bounded stream handlers for `/znn/dag/vertex/1`, `/znn/dag/batch/1`, `/znn/dag/sync/1`. |
-| **L3** | `internal/pow/equix.go` | A | **New** | Pure-Go `Equi-X` (`HashX` + `Equihash(60,3)`) solver and ~50 µs verifier. |
-| **L4** | `internal/chain/account_pool.go` & `statetree.go` | A, B | Modify / **New** | 256-way striped `AccountPool` (`commitGate` + `stripes[256]`), `FastPathIndex`, L1 `StateTree` Pebble adapter. |
-| **L5** | `internal/consensus/engine/mahi/` | B, C | **New** | `dag_store.go`, `fastpath.go` (`2Δ`), `decider.go` (`3Δ` Mysticeti-C + `5Δ` Mahi-Mahi coin), `synthesizer.go` (Algorithm 1 Kahn topo-sort), `home_router.go`. |
-| **L6** | `internal/vm/verifier/` & `supervisor/` | A, B | Modify | `fromHash()` `FastPathObserver` & Kahn causal replay; inline deterministic `ExecuteDeterministicAutoReceive` during Virtual Momentum synthesis. |
-| **L6** | `internal/vm/contracts/{pillar,dkg,settlement}/` | A, C | Modify / **New** | `RegisterConsensusKeys` (with BLS PoP), `ConsensusDKG` contract, Project Zeno `Settlement` contract + Groth16/Plonk batch verifier + `L1_RELAYED` BTC SPV. |
-| **L8** | `internal/pillar/` & `internal/rpc/` | A, B, C | Modify | Clockless DAG proposer, colocated batch streamer, QC share signer, `ledger.getFastPathStatus` & `ledger.getStateProof` RPCs. |
+| **L0** | `internal/common/params.go` | 0–3 | Modify | Add `StateRootSporkID`, `EquiXSporkID`, `MetaDagSporkID`, `OffchainExecutionSporkID`, `ResourceManifest`. |
+| **L0** | `internal/crypto/{bls_gnark,frost}.go` | 2, 3 | **New** | Audited `gnark-crypto` `BLS12-381` (`RFC 9380` + PoP + quantized virtual shares) & `RFC 9591` `FROST` (`H05`). |
+| **L1** | `internal/trie/smtcore/` | 1 | **New** | Frozen `Zeno-L2` `smt-v1` depth-256 `SHA3-256` SMT (`smt-v1-test-vectors.json` byte-for-byte parity). |
+| **L2** | `internal/nom/momentum.go` | 1, 2 | Modify | `Momentum v3` (`StateRoot`, exact `Zeno-L2` hash parity) + `Momentum v4` (`1s` `PublicCut`, `MomentumQC`). |
+| **L3** | `internal/pow/equix.go` | 2 | **New** | Pure-Go `Equi-X` (`HashX` + `Equihash(60,3)`) solver and ~50 µs feeless PoW verifier. |
+| **L4** | `internal/chain/{serial_oracle,statetree}.go` | 1, 2 | **New** | Normative Serial Reference Executor `F0`, 256-striped `F1`, and L1 `NodeTree` `0x03/0x04` whitelist adapter. |
+| **L5** | `internal/consensus/engine/{adapter,steelhead,mahi}/` | 0, 2 | **New** | `ZDC-MM-ER-01` 3-horizon adapter, `Profile B` (`Steelhead` `LEDGER`/`CONTROL`), `Profile C-AS` (`Mahi-Mahi`), `50B` bitmap codec. |
+| **L6** | `internal/vm/contracts/{dkg,settlement}/` | 2, 3 | **New** | Quantized `ConsensusADKG` (with Joint-Epoch Freeze `C08`) + optional `Zeno-L2` `SettlementContract` (`#13`). |
+| **L7** | `internal/protocol/budget.go` & `cmd/znnd-sentinel-d1` | 0 | Modify / **New** | `25/100 Mbps` sliding-window root shaper (`Class 0` recovery floor) + `Q1` untrusted Sentinel transport sidecar. |

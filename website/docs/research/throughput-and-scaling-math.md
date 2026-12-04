@@ -1,78 +1,82 @@
 ---
 id: throughput-and-scaling-math
-title: Throughput & The 5 Physical Scaling Regimes
-sidebar_label: 5 Scaling Regimes (TPS Math)
+title: Sovereign Core & The 5 Regimes to Unbounded Edge TPS
+sidebar_label: 5 Regimes & Unbounded Edge TPS
 ---
 
-# First-Principles Capacity & The 5 Physical Scaling Regimes
+# First-Principles Capacity: From Sovereign Pi 5 Core to Unbounded Edge TPS
 
-One of Zenon's primary goals is serving as a **Bitcoin Layer-2 scaling network** capable of handling **millions of transactions per second** while preserving Mr. Kaine's foundational constraint (`[R15]`): **independent full-node verification (`Syrius` and community verifiers) must remain cheap and accessible.**
+Zenon's long-term scaling architecture (`[R1, R15, R26–R29]`) rests on a deliberate **concentric design**:
+1. **At the Center (Layer 1 Consensus & Settlement):** Keep independent validation **cheap, feeless, and sovereign** (`RFC-00` Raspberry Pi 5 baseline `[R26]`), ordering canonical commitments and verifying succinct cryptographic proofs without executing bloated global VM state.
+2. **Toward the Outer Rings (Domains, Sharded Sentinel DA & Peer-to-Peer Edges):** Push bulk data availability to provisioned **Sentinels**, off-chain VM execution to **[Zeno-L2](/docs/bitcoin-l2/zeno-domain-settlement)** / **ZVM**, and bilateral high-frequency transfers to **Edge Channels (`PTLC`s, Bitcoin Lightning, `Zenon Commit Channels`)**—where **global throughput is strictly unbounded (`O(Active Edge Pairs)`)**.
 
-This page derives the exact mathematical and physical throughput limits from byte sizes, NIC bandwidth, cryptographic verification CPU, NVMe IOPS, and Data Availability (DA) theory.
-
----
-
-## 1. Why Raw L1 Replication Alone Cannot Do 5,000,000 TPS Decentralizably
-
-In `go-zenon-v1/internal/nom/account_block.go`, a minimal serialized user `AccountBlock` (`Version`, `ChainIdentifier`, `BlockType`, `Hash`, `PreviousHash`, `Height`, `MomentumAcknowledged`, `Address`, `ToAddress`, `Amount`, `TokenStandard`, `FusedPlasma`, `Ed25519` 32 B pubkey + 64 B sig) is **`~250 bytes`**.
-
-If every Pillar and full node had to download, verify, and persist `5,000,000` raw `AccountBlock`s/sec on Layer 1:
-* **Sustained Bandwidth:** `5,000,000 tx/s × 250 B = 1.25 GB/s = 10 Gbps` continuous ingress + egress.
-* **Ledger Storage Growth:** `1.25 GB/s × 86,400 s/day = 108 TB per day`!
-
-Within 48 hours, every `Syrius` embedded full node and non-datacenter validator would be priced out of the network. Therefore, achieving **millions to hundreds of millions of TPS** honestly requires **decoupling Consensus Ordering, Off-Chain Domain Execution, and Sharded Data Availability** across Zenon's three native node classes (**Sentries**, **Sentinels**, and **Pillars**).
+:::info Addressing Hostile Review Findings `H08`, `H10` & `H11`
+Following `ZDC-FRONTIER-MM4-HR-001` (`H08, H10, H11` `[R29]`), this chapter **strictly separates**:
+1. **Completed Native L1 Payments/sec** (`Send + Receive` = `2` `AccountBlock`s ≈ `690 B` raw) on the **Raspberry Pi 5 `25 Mbps` Sovereign Envelope** vs. an **Enterprise `1 Gbps` Server Ceiling**.
+2. **Data-Availability & Proof-Verification Bandwidth Ceilings** (Regimes 1–3, which bound how many compressed off-chain state transitions Zenon can anchor/serve, while off-chain execution & GPU proving scale independently across domain operators).
+3. **Zero-L1-Byte Edge State Channels** (Regime 4, where transactions never touch global consensus or global DA except at channel open/rebalance/close).
+:::
 
 ---
 
-## 2. The 5 Physical Scaling Regimes
+## 1. Why Monolithic L1 Replication Cannot Scale to Millions of TPS Decentralizably
 
-Once Zenon L1 (`Momentum-Mahi`) decouples ordering & proof verification (Pillars) from execution ([Project Zeno Domains](/docs/bitcoin-l2/zeno-domain-settlement)) and data availability (Sentinels), theoretical capacity shifts across **five physical regimes**:
+In `go-zenon-v1/internal/nom/account_block.go`, a serialized classical `Ed25519` user `AccountBlock` is `~250–345 bytes` (`~690 bytes` per completed `Send + Receive` payment `[R27]`).
 
-| Scaling Regime | Active Physical Bottleneck | First-Principles Equation | Theoretical Ceiling |
+If every Pillar and `Syrius` full verifier had to download, verify, and persist `5,000,000` raw L1 `AccountBlock`s/sec:
+* **Sustained Bandwidth:** `5,000,000 × 250 B = 1.25 GB/s = 10 Gbps` continuous ingress + egress.
+* **Raw Ledger Growth:** `1.25 GB/s × 86,400 s/day = 108 TB per day` (`39.4 PB/year` before Pebble write amplification!).
+
+Within hours, every residential validator would be evicted. Achieving **unbounded global scale** while keeping **L1 validation accessible on a Raspberry Pi 5** requires Zenon's **5 concentric physical scaling regimes**.
+
+---
+
+## 2. Summary of the 5 Concentric Physical Scaling Regimes
+
+| Scaling Regime | Active Physical Bound | First-Principles Formula | Capacity Ceiling & Scope |
 | :--- | :--- | :--- | :--- |
-| **0. Raw L1 Block-Lattice** *(No rollups; full ~250 B `AccountBlock`s)* | Pillar/Sentinel sig verify + 256-striped `AccountPool` Pebble IOPS | `~250 B/tx` across 32-core striped `AccountPool` + 32 B Sentinel `BatchDigest`s | **250,000 – 400,000 TPS** |
-| **1. Unsharded Rollup DA** *(Every node mirrors 100% of ZK state-diffs on 1 Gbps)* | Single-node NIC ingress (`1 Gbps = 125 MB/s`) | `(125 MB/s) ÷ (12 B/tx compressed ZK state-diff)` *(uses `<0.5%` of L1 consensus)* | **~10,400,000 TPS** |
-| **2. Sharded Sentinel DAS** *(2D Reed-Solomon + Data Availability Sampling across Sentinels)* | Aggregate Sentinel network bandwidth (`S` shards × `B_shard`) | `(100 shards × 50 MB/s) ÷ (12 B/tx)` *(scales linearly `O(S)` as Sentinels join)* | **400,000,000+ TPS** |
-| **3. L1 Recursive ZK Proof Anchor** *(Validium / Sovereign Domain DA + IVC recursive SNARKs)* | Pillar batch-pairing verification CPU (`Groth16` ~0.2 ms amortized/core) | `80,000 proofs/s (16 cores) × (10,000 to 100,000 txs/recursive proof)` | **800M – 8B+ TPS** *(prover-bound, not L1-bound)* |
-| **4. Edge PTLCs & Commit Channels** *(Peer-to-peer / Lightning-style state channels)* | Zero L1 consensus or DA bytes per off-chain hop (~200 ms FastPath open/close) | `O(Active Peer-to-Peer Channel Pairs)` | **Unbounded** *(linear in network users)* |
+| **0a. Sovereign Native L1** *(Pi 5 `RFC-00`: `4c, 8GB, 100/25 Mbps, 150 TB/yr`)* | `25 Mbps` residential uplink & `4.75 MB/s` NVMe write endurance | `690 B/payment` × `1.15` framing (`12.70 Mbps` at `2,000 pay/s`; `43.5 TB/yr` raw) | **`250 – 2,000` completed feeless L1 payments/sec** (`500 – 4,000` blocks/s) |
+| **0b. Enterprise L1 Ceiling** *(Provisioned `16–32c` / `1 Gbps` hardware)* | Multi-core `Ed25519`/`Equi-X` CPU + `1 Gbps` payload + NVMe IOPS | `250k–400k` blocks/s × `250–334 B` = `500–1,069 Mbps` (`5.4–8.6 TB/day` raw `H10`) | **`125k – 200k` pay/s (`250k – 400k` blocks/s)** *(datacenter ceiling only)* |
+| **1. Unsharded Rollup DA** *(`Zeno-L2` ZK state-diffs mirrored on `1 Gbps`)* | Single-Sentinel/verifier `1 Gbps` (`125 MB/s`) DA ingress (`<0.5%` L1 Pillar load) | `(125 MB/s) ÷ (12 B/tx compressed ZK state-diff)` | **`~10,400,000 TPS`** *(unsharded DA bandwidth ceiling; prover-gated)* |
+| **2. Sharded Sentinel VID + DAS** *(`2D AVID` `R6` / `RedStuff` `R5` across `S` Sentinels)* | Aggregate Sentinel shard bandwidth (`S × B_shard`) | `(100 shard cohorts × 50 MB/s) ÷ (12 B/tx)` *(scales `O(S)` with Sentinel cohorts)* | **`400,000,000+ TPS`** *(sharded DA bandwidth ceiling `H11`; prover-gated)* |
+| **3. Recursive ZK Proof Anchor** *(Validium / Sovereign DA + recursive `Groth16`)* | L1 batch-pairing verify CPU (`~0.2–1.5 ms` per proof) & off-chain GPU provers | Batch SNARK verification × `(10,000 – 100,000` txs/recursive proof`)` | **`800M – 8B+ TPS`** *(L1 verifier ceiling; bounded by off-chain provers)* |
+| **4. Edge `PTLC`s, Lightning & Commit Channels** *(Peer-to-peer bilateral & routed channels)* | **`0` bytes of L1 consensus or Sentinel DA per off-chain hop** | `O(Active Peer-to-Peer Channel Pairs × Off-Chain Link Speed)` | **Strictly Unbounded Edge TPS** *(scales linearly with network participants)* |
 
 ---
 
-## 3. Step-by-Step Derivation of Each Regime
+## 3. Exact Arithmetic for Each Regime
 
-### Regime 0: Raw L1 Block-Lattice (`250,000 – 400,000 TPS`)
-* **Pillar Consensus Bandwidth Compression:** In Phase C, Sentinels assemble `1,000` verified `AccountBlock`s into a `WorkerBatch` and stream a `32-byte BatchDigest` + compact summaries into Pillar `DagVertex` messages. Even with `68-byte BlockSummary` entries inline for `2Δ` FastPath evaluation, `250,000 TPS` requires `~17 MB/s` (`136 Mbps`) of DAG summary traffic.
-* **Multi-Core Verification & Storage (`go-zenon-v1`):**
-  * `Ed25519` batch/parallel verification across 16 cores: `~560,000 sigs/sec`.
-  * `Equi-X` PoW verification (`~50 µs/proof` `[R7]`): `~320,000 proofs/sec` on 16 cores (and QSR-fused blocks require `0` PoW checks).
-  * `pebble/v2` group commits across 256 address-striped `FlatOverlay` partitions: `300,000–500,000` account updates/sec on modern NVMe SSDs.
+### 3.1 Regime 0: Sovereign Pi 5 Baseline vs. Enterprise L1 Ceiling (`H08`, `H10`)
+Using `Frontier` Volume II & `Impulse-Z` exact decimal accounting (`345 B/block`, `690 B` per completed `Send + Receive` pair, `h = 1.15` transport framing `[R27, R30]`):
 
-### Regime 1: Unsharded ZK Rollup State-Diff DA (`~10,400,000 TPS`)
-Why does `5M–10M TPS` appear at **`<0.5%` of L1 consensus utilization**?
-* In a ZK-proven [Project Zeno](/docs/bitcoin-l2/zeno-domain-settlement) rollup domain (`Settlement.SubmitBatch`), individual transaction signatures and intermediate intra-batch swaps are verified inside the SNARK and **omitted from Data Availability**.
-* Only **net state-diffs** (`~12 bytes` per modified account: `4-byte` tree index + `8-byte` quantized balance delta) must be published so users can reconstruct Merkle witnesses for trustless forced withdrawals (*escape hatch* to `Settlement` / `BitVM2` if domain executors halt).
-* If every full node/Sentinel mirrors 100% of DA blobs over a `1 Gbps` (`125 MB/s`) NIC:
-  ```text
-  Max Unsharded Rollup TPS = 125,000,000 bytes/sec ÷ 12 bytes/tx ≈ 10,416,666 TPS
-  ```
-* Meanwhile, anchoring `1,000` `SubmitBatch` commitments/sec (`10,000` L2 txs per batch = `10,000,000 TPS`) consumes just `1,000 × 512 B = 512 KB/s` on Pillar consensus—**less than `0.4%` of L1 capacity!**
+| Completed Feeless L1 Payments/s (`Send+Receive`) | Raw `AccountBlock`s/s | Single Payload Stream (`Mbps` framed) | Raw History (`TB/day`) | Max NVMe Write Amp Before `150 TB/yr` | Fits Sovereign Pi 5 (`100/25 Mbps`, `Q1` Sentinel Relay)? |
+| ---: | ---: | ---: | ---: | ---: | :--- |
+| **`250 pay/s`** | `500 blk/s` | `1.587 Mbps` | `0.015 TB/day` | `27.5×` | **Yes — comfortable initial target** |
+| **`1,000 pay/s`** | `2,000 blk/s` | `6.348 Mbps` | `0.060 TB/day` | `6.89×` | **Yes — baseline stretch target** |
+| **`2,000 pay/s` + `1,000` Zeno/ZVM inputs/s** | `4,000 blk/s` + domains | `19.762 Mbps` | `0.186 TB/day` | `2.21×` | **Yes — when `Q1` Sentinels serve final-hop fanout** *(consuming Pillar RX `19.8 / 100 Mbps`, control TX `3.55 / 15 Mbps`)* |
+| **`125,000 – 200,000 pay/s`** *(Datacenter ceiling)* | `250k – 400k blk/s` | `500 – 1,069 Mbps` | `5.40 – 8.64 TB/day` | Enterprise NVMe RAID | **No** — requires `1–10 Gbps` server class (`H08/H10`) |
 
-### Regime 2: Horizontally Sharded Sentinel DAS (`400,000,000+ TPS`)
-To scale trustless Rollup DA past `10.4M TPS` without raising single-node bandwidth above `400 Mbps` (`50 MB/s`), Zenon leverages its dedicated **Sentinel** tier:
-* Domain executors encode state-diff blobs into a **2D Reed-Solomon matrix** (`k × k` data chunks extended to `2k × 2k` parity chunks committed under KZG / Merkle `erasureRoot`) and disperse chunks across `S` Sentinel shard groups.
-* Light `Syrius` clients and Pillars verify **100% data availability** with overwhelming probability (`1 - 2^-40`) by randomly sampling just `20–30` tiny chunks (**Data Availability Sampling, DAS**) totaling `< 15 KB` per batch!
-* Across `S = 100` effective Sentinel shard groups (`100 × 50 MB/s = 5,000 MB/s` aggregate DA):
-  ```text
-  Max Sharded DAS TPS = 5,000,000,000 bytes/sec ÷ 12 bytes/tx ≈ 416,666,666 TPS
-  ```
-  Capacity scales **linearly `O(S)`** as more paid Sentinel nodes join the network.
+### 3.2 Regime 1: Unsharded `Zeno-L2` ZK Rollup DA (`~10.4M TPS` Data-Plane Ceiling)
+In a `Zeno-L2` Phase 2 (`ZK_VALIDITY`) domain, individual user signatures and intermediate execution steps are proven inside the `zeno-stf` zkVM guest SNARK:
+* Publishing compressed **net state-diffs** (`~12 B` per touched account slot) over a `1 Gbps` (`125 MB/s`) Sentinel DA stream bounds unsharded state-diff throughput at `125,000,000 ÷ 12 ≈ 10,416,666` state updates/sec.
+* Meanwhile, anchoring `SubmitBatch` commitments + `192–256 B` SNARK proofs on Zenon L1 consumes **less than `0.5%` of a Raspberry Pi 5 Pillar's bandwidth and CPU**—preserving 100% sovereign L1 verification!
 
-### Regime 3: Recursive ZK Proof Verification Ceiling (`800M – 8B+ TPS`)
-For Validium or sovereign-DA institutional domains (where DA is attested by domain committees or external DAS layers and Pillars verify only `SubmitBatch` recursive SNARKs):
-* Using **Incremental Verifiable Computation (IVC / recursive SNARKs)**, a single constant-size `192-byte Groth16` (or `Plonky3` → `Groth16` wrapper) proof verifies an arbitrary tree of off-chain sub-batches in `O(1)` time.
-* With random-linear-combination **batch pairing verification** (`~0.2 ms` amortized per `Groth16` proof per CPU core), a 32-core Pillar dedicating 16 cores to `Settlement` proof checks verifies **`80,000` batch proofs/sec** (`~41 MB/s` of `SubmitBatch` blocks):
-  * At `10,000` txs/proof → **`800,000,000 TPS`**
-  * At `100,000` txs/proof → **`8,000,000,000 TPS`** *(bounded in practice by off-chain GPU prover clusters rather than Zenon L1 consensus).*
+### 3.3 Regime 2: Sharded Sentinel Verifiable Information Dispersal (`400M+ TPS` Data-Plane Ceiling)
+When aggregate rollup/domain state-diff volume outgrows a single `1 Gbps` link, provisioned Sentinel cohorts (`~200 Mbps – 1 Gbps` VPS/bare-metal nodes `[R28, R30]`) horizontally shard DA blobs using **Verifiable Information Dispersal (`2D AVID` `R6` `[R35]` or `Walrus/RedStuff` `R5` `[R38]`)** + light-client **Data Availability Sampling (DAS)**:
+* Every cohort guarantees **codeword consistency (`C10`)** and **distinct-slot reconstruction rank `≥ k` (`C09`)**.
+* Across `S = 100` effective Sentinel shard cohorts (`50 MB/s` each = `5 GB/s` aggregate DA), the **data-plane ceiling** reaches `5,000,000,000 ÷ 12 ≈ 416,666,666` compressed state updates/sec (`O(S)` horizontal scaling, gated in practice by off-chain domain execution and GPU proving clusters `H11`).
 
-### Regime 4: Edge PTLCs & Commit Channels (`Unbounded Global TPS`)
-Unlike Bitcoin L1 (`~7 TPS`, 10-minute blocks), where onboarding or rebalancing Lightning channels bottlenecks global adoption, Zenon's **`~200 ms` Block-Lattice FastPath** + native `PTLC` contract (`internal/vm/contracts/ptlc`) + [Zenon Commit Channels](/docs/references) `[R17]` can open, rebalance, or settle **hundreds of thousands of off-chain channels per second**. Off-chain hops consume **`0` bytes** of L1 consensus or Sentinel DA, scaling linearly with active user pairs without bound.
+### 3.4 Regime 3: Recursive ZK Proof Anchoring (`Validium` / Sovereign DA)
+Domains maintaining external or committee-attested DA submit only constant-size recursive validity proofs (`IVC` / `SP1` / `RISC Zero` wrapped into `Groth16`) to `SettlementContract.SubmitBatch`. Because verifying one `Groth16` proof takes `~0.2–1.5 ms` regardless of whether it proves `1,000` or `100,000` off-chain transactions, Zenon L1 is never the bottleneck.
+
+### 3.5 Regime 4: Unbounded Edge TPS (`PTLC`s, Bitcoin Lightning & `Zenon Commit Channels`)
+The outermost—and highest-capacity—ring of Zenon's architecture pushes bilateral, routed, and autonomous-agent transactions **completely off global consensus and off global DA**:
+
+1. **Native Feeless `PTLC`s + Bitcoin Lightning (`go-zenon-v1/internal/vm/contracts/ptlc`):**
+   * Already implemented in `go-zenon-v1` using `PointTypeBIP340` Schnorr adaptor points!
+   * Unlike Bitcoin L1 (`~7 TPS`, `10-minute` blocks, high on-chain miner fees to open/close channels), Zenon opens, rebalances, and settles channel commitments **feelessly** on L1 in **`~350 ms` (`3Δ` healthy) / `1.0 s` public Momentum** (`0` reorg risk!).
+2. **`Zenon Commit Channels v1.5` (`[R17]`) & Autonomous AI/IoT Streams:**
+   * Two peers (or a mesh of payment/state-channel routers, DEX market makers, or AI agents) exchange signed off-chain `AccountBlock` / channel state commitments at **wire speed (`1` peer-to-peer RTT = `10–50 ms`, `10,000+` updates/sec *per channel pair*)** consuming **`0` bytes** of Pillar bandwidth, **`0` bytes** of Sentinel storage, and **`$0` in fees**.
+   * Only cooperative net settlement or contested dispute resolution ever touches Zenon L1—where **mandatory asynchronous liveness (`Steelhead` / `Mahi-Mahi`)** guarantees that an honest user can **always** beat a channel timeout deadline on L1 even under active network DDoS!
+3. **Result — Strictly Unbounded Global Edge Throughput:**
+   * With `1,000,000` active edge channel/agent pairs each averaging just `10` off-chain updates/sec, edge throughput exceeds **`10,000,000 TPS`**; with `100,000,000` devices/agents, **`1,000,000,000+ TPS`**—scaling **linearly `O(Users)` without ever bloating a Raspberry Pi 5 Pillar!**

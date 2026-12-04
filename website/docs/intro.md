@@ -1,96 +1,93 @@
 ---
 id: intro
-title: Executive Overview
-sidebar_label: Executive Overview
+title: Executive Overview (v5)
+sidebar_label: Executive Overview (v5)
 ---
 
-# Momentum-Mahi: Asynchronous Dual-Path Meta-DAG Consensus for Zenon
+# Momentum-Mahi v5: Asynchronous Meta-DAG Consensus & Unbounded Edge Scaling
 
-:::info Community Specification & Implementation Guide (`ZNN-SPEC-CONSENSUS-v4`)
-This documentation suite lays out the complete research evaluation, formal consensus protocol specification, Bitcoin Layer-2 settlement architecture, [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1) package blueprint, and phased spork upgrade roadmap for the **Zenon Network of Momentum (`Alphanet`, `chainId = 1`)**. It is designed for community review, hostile security/LLM evaluation, and clean-room engineering implementation.
+:::info Community Specification & Implementation Guide (`ZNN-SPEC-CONSENSUS-v5`)
+This documentation suite specifies the research synthesis, formal consensus protocol, 5-regime unbounded edge-scaling model, trust-minimized Bitcoin Layer-2 bridge, [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1) blueprint, and 4-stage rollout for **Zenon Network of Momentum (`Alphanet`, `chainId = 1`)**. Version **v5** incorporates all 31 findings of [`TminusZ`'s Independent Hostile Review (`ZDC-FRONTIER-MM4-HR-001`)](/docs/roadmap/hostile-review-v4-disposition), [`Engineering Reconciliation Package 01 (`ZDC-MM-ER-01`)`](/docs/references), **Bluestreak** (`ePrint 2026/898`), **Starfish-Speed** (`IIP-12`), and full interface alignment with [`Zeno-L2`](https://github.com/Zeno-L2).
 :::
 
-## 1. The Architectural Opportunity
+## 1. Two Non-Negotiable Zenon North Stars
 
-The 2020 Zenon whitepaper ([*Network of Momentum — Leaderless BFT Dual Ledger Architecture*](/docs/references)) designed Zenon around a unique separation of concerns:
+The 2020 Zenon whitepaper ([*Network of Momentum — Leaderless BFT Dual Ledger Architecture*](/docs/references) `[R1]`) and community reconstructions (`[R15, R26–R29]`) establish two architectural invariants that govern every design choice in `Momentum-Mahi v5`:
 
-1. **The Block-Lattice (Transactional Ledger):** Every address owns an autonomous account-chain (`AccountBlock`s). Non-conflicting accounts author state transitions concurrently without global lock contention.
-2. **The Meta-DAG (Consensus Ledger):** All Pillar nodes concurrently construct a leaderless Directed Acyclic Graph using **virtual voting** (deducing votes from causal graph edges without separate vote messages) plus a **shared random coin** fallback under full network asynchrony.
-
-When Alphanet launched in [`zenon-network/go-zenon`](https://github.com/zenon-network/go-zenon), **only the Block-Lattice half was implemented**. The Meta-DAG was deferred in favor of a sequential 10-second single-leader DPoS chain (`LegacyDposV1`) with single-producer signatures, no BFT quorum certificates, and a 30-momentum (5-minute) rollback window.
-
-Meanwhile, [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1) has delivered a ground-up, clean-room Go 1.26+ full node and Pillar validator featuring CockroachDB `pebble/v2` MVCC storage, a 4-stage multi-core sync pipeline, hand-rolled zero-dependency cryptography, 300 Lean-checked Bend formal laws, and a purpose-built **`ConsensusSwitcher` upgrade seam** (`internal/consensus/engine`) ready to cut over cleanly at a spork height.
-
----
-
-## 2. Executive Verdict: Why **Momentum-Mahi**
-
-Evaluating modern DAG-BFT consensus protocols—**Narwhal & Tusk** (EuroSys '22), **Bullshark** (CCS '22), **Mysticeti & Mysticeti-FPC** (NDSS '25, live on Sui and IOTA Rebased), and **Mahi-Mahi** (ICDCS '25)—yields three decisive conclusions:
-
-1. **Do NOT implement certified Narwhal & Tusk consensus:** Certified DAGs require Reliable Broadcast (`2f + 1` Quorum Certificate signatures before *every* round transition), inflating each DAG round to `2–3Δ` network delays (~3,000 ms end-to-end commit latency) and imposing heavy per-vertex signature CPU overhead. Keep Narwhal's **Worker/Primary payload separation** (mapped to **Sentinels + Pillars**), not its per-vertex certification or Tusk waves.
-2. **Pure Mysticeti alone drops Zenon's asynchronous liveness guarantee:** Mysticeti's uncertified DAG hits the `3Δ` (~400 ms) theoretical lower bound for shared consensus and `2Δ` (~200 ms) for single-owner FastPath (`Mysticeti-FPC`), *but* relies on partial synchrony and timeouts to skip stalled deterministic leaders—departing from §IV-B of the Zenon whitepaper (*"no bounds on messages delivery"*).
-3. **Momentum-Mahi combines the best of both worlds natively on Zenon's Dual Ledger:**
-   * **Lane A — Woven Block-Lattice FastPath (`2Δ ≈ 200 ms`, Mysticeti-FPC adaptation):** User `AccountBlock`s (`UserSend`, `UserReceive`) touch only their own account-chain. Implicit `≥ 2/3 + 1` non-equivocation edges inside the uncertified DAG finalize single-owner blocks in ~200 ms and unlock immediate pipelined `UserReceive`s without waiting for a Momentum boundary.
-   * **Lane B — Hybrid Optimistic + Asynchronous Shared Ordering (`3Δ ≈ 400 ms` normal / `5Δ ≈ 650 ms` under attack):** Shared Embedded Contracts and [Project Zeno](/docs/bitcoin-l2/zeno-domain-settlement) `Settlement` batches commit in `3Δ` under partial synchrony via Mysticeti-C decision rules, and fall back **without timeouts** to Mahi-Mahi's clockless 5-round wave + retrospective `BLS12-381` threshold common coin under active DDoS or partitions.
-   * **Backwards-Compatible Virtual Momentums (`MaxReorgDepth = 0`):** Every committed DAG wave deterministically synthesizes a canonical `Momentum` (`Version = 4`) carrying a depth-256 `SHA3-256` Sparse Merkle `StateRoot` and an aggregated `BLS12-381` + `FROST` (`BIP-340` Schnorr) Quorum Certificate—eliminating chain rollbacks forever.
+1. **Mandatory Asynchronous Liveness (`Whitepaper §IV-B` & `ZDC-MM-ER-01 §1`):**
+   * Consensus **MUST** guarantee eventual block finality with probability `1` under arbitrary adversarial message delays, BGP hijacks, and targeted leader DDoS—**without** relying on exponential view-change timeouts.
+   * Consequently, **partial-synchrony-only DAG engines (`Mysticeti-C` alone, `Starfish` alone, `Bluestreak` alone) are ineligible as Zenon's terminal consensus engine** (`ZDC-MM-ER-01 §9.1`). They serve strictly as baseline qualification controls (`Profile C-PS`) and dissemination/sparse-codec comparators.
+2. **Sovereign Core Validation + Unbounded TPS at the Edges:**
+   * Every account owns an autonomous, **feeless** Block-Lattice chain (`AccountBlock`s powered by regenerating `QSR` Plasma or `Equi-X` client PoW).
+   * Rather than turning Pillars into datacenter-only supercomputers (`H08`), `Momentum-Mahi v5` keeps core Pillar validation verifiable on a **commodity Raspberry Pi 5 (`4 cores, 8 GB RAM, 1 TB NVMe, 100/25 Mbps`)**, while scaling throughput outward across **5 concentric physical regimes**—culminating in **strictly unbounded global TPS at the network edges** (`PTLC`s, Lightning, `Zenon Commit Channels`, and sovereign execution domains).
 
 ---
 
-## 3. End-to-End Architecture
+## 2. Executive Verdict: What Changed from `v4` to `v5`
+
+In `v4`, we proposed a custom fixed-5-round stitching of `Mysticeti-FPC` (`2Δ`), `Mysticeti-C` (`3Δ`), and `Mahi-Mahi` (`5Δ`) with explicit `52-byte` parent references. `TminusZ`'s 31-finding hostile review (`ZDC-FRONTIER-MM4-HR-001` `[R29]`) demonstrated that:
+* Explicit parent hash lists consume **`177–222 Mbps`** at `N = 400` Pillars (`H09`), exceeding residential uplinks.
+* Custom non-overlapping 5-round interleaving introduced immature `r + 2` indirect anchors (`C01`), vacuous empty-set skips (`C02`), unproved retrospective support probabilities (`C03`), and `2Δ` FastPath vs. projection tie-break races (`C04`).
+
+**`Momentum-Mahi v5` resolves all 31 findings without sacrificing asynchronous liveness or unbounded edge scaling:**
+
+| Layer | `v4` Design (Retired to Negative-Test `Profile A`) | `Momentum-Mahi v5` Reconciled Architecture |
+| :--- | :--- | :--- |
+| **Asynchronous Meta-DAG Engine** | Custom stitched `3Δ + 5Δ` non-overlapping 5-round wave | **Source-Native `Steelhead` (`Profile B`, `arXiv:2609.30163v2` `[R31]`)** — written by the Mysticeti & Mahi-Mahi authors with isolated `LEDGER` (`3Δ` healthy) vs. `CONTROL(scan_id)` (`5Δ` async coin) domains; backed by **pure `Mahi-Mahi` (`Profile C-AS` `[R6]`)** overlapping-wave fallback! |
+| **Wire Ancestry Codec** | Raw explicit `(author, round, hash)` list (`177+ Mbps` at `N=400`) | **Lossless Ordered Compact-Dense Bitmap (`50B` bitmap + `OrderedParentRoot` + `ReferenceOrderRoot`)** (`0.75–3.55 Mbps` at `N=100..400`), benchmarked against **`Bluestreak` (`P3`)** for `N > 400`. |
+| **Weighted Random Coin & DKG** | Unspecified 1-share-per-Pillar (`C07`) + unbonded old-key fallback (`C08`) | **Quantized Virtual-Share Weighted `BLS12-381` ADKG** (`M = 256/512` shares matching `< 1/3` stake fault bound) + **Certified `EPOCH_CLOSED` Joint-Epoch Freeze** (zero unbonded key trust). |
+| **Consensus-to-Ledger Seam** | Flat integer `Slot` array + pre-write commit marker (`H03`) | **`ZDC-MM-ER-01` 3-Horizon Engine-Neutral Adapter** (`ingest / derive_next / drain_prefix / ack_persisted`, witness-excluded digests `HR-12`, atomic `pebble.Batch` + protected recovery pool `HR-10`). |
+| **Execution & FastPath** | Unpinned `2Δ` summary FastPath (`C04, C05, H01`) | **Order-Then-Execute (`F1`)** verified against a **Serial Reference Oracle (`F0`)** in baseline; persistent `2Δ` FastPath (`F3`) gated on `Package 02` durable lock proofs. |
+| **Public `Momentum` Cadence** | Sub-second Unix-second collisions (`H16`) & `v3` collision | **Exact `Zeno-L2` `Momentum v3` (`StateRootSpork`)** → **`1-Second` Public `Momentum v4`** (`MomentumsPerEpoch = 86,400`, `100%` safe for `ZVM` Paris Engine API & `Zeno-L2`). |
+| **Bitcoin `BitVM2` Vault (`C12`)** | Verified `MomentumQC` + SMT burn proof only | Verifies **both** L1 `Momentum` finality **and** `Zeno-L2` Phase 2's **`d_btc` `ZK_VALIDITY` SNARK**, stopping even a `100%` corrupt Pillar coalition from forging `zBTC`! |
+
+---
+
+## 3. End-to-End Architecture Overview
 
 ```mermaid
 flowchart TB
-    subgraph L01["Layer 0 & 1: Edge Authoring & Sentinel Worker Dissemination"]
-        S1["Sentries & Syrius Embedded Full Nodes<br/>(Author AccountBlocks, Equi-X 16B PoW, PTLC Channels)"]
-        S2["Project Zeno Domain Executors<br/>(Parallel WASM / EVM / BTC SPV / CLOB Rollups + ZK Proofs)"]
-        W1["Sentinel Worker Layer (libp2p)<br/>(Pre-verify Sigs & Equi-X, 2D Reed-Solomon DAS, 32B BatchDigests)"]
+    subgraph Edge["Regime 4: Unbounded Edge Layer (0 L1 Bytes / Hop)"]
+        CH["PTLC Atomic Swaps · Bitcoin Lightning · Zenon Commit Channels · P2P Agent Streams"]
     end
 
-    subgraph L2["Layer 2: Pillar Uncertified Meta-DAG ('Momentum-Mahi')"]
-        FP["Lane A: Block-Lattice FastPath (2Δ ≈ 200 ms)<br/>UserSend & UserReceive (Account-Local State)<br/>Implicit ≥ ζ_E Non-Equivocation per (Address, Height)"]
-        SO["Lane B: Shared Total Order (3Δ opt / 5Δ async)<br/>Embedded Contracts & Zeno Settlement<br/>Mysticeti-C 3Δ Commit + Mahi-Mahi 5Δ BLS Coin Fallback"]
+    subgraph Domains["Regimes 1–3: Off-Chain Execution Domains (Independent Track, Zero L1 Coupling)"]
+        ZENO["Zeno-L2 Domains (WASM / EVM / d_btc SPV)<br/>Rust zeno-stf + zkVM Validity Proofs (SP1 / RISC Zero)"]
+        ZVM["Zenoglyphs VM (ZVM)<br/>1 Momentum (1s) = 1 Derived EVM Block"]
     end
 
-    subgraph L3["Layer 3: Virtual Momentum Projection (go-zenon-v1 Engine Seam)"]
-        PR["Algorithm 1: ProjectVirtualMomentum<br/>Kahn Causal Topo-Sort + Inline ContractReceive + DynamicPlasma<br/>Canonical Momentum v4 + SHA3-256 SMT StateRoot + BLS/FROST QC"]
+    subgraph SentinelTier["Layer 1: Provisioned Sentinel Service Plane (Q1 Transport + R6/R5 Coded Custody)"]
+        D1["Q1 Authenticated Batch Relay (D1) + Mandatory Direct Pillar Bypass (D0)"]
+        VID["2D AVID (R6) / RedStuff (R5) Verifiable Shards + DAS (400M+ DA TPS Ceiling)"]
     end
 
-    subgraph L4["Layer 4: Trust-Minimized Bitcoin L1 Settlement"]
-        B1["Inbound BTC → zBTC: L1_RELAYED Bitcoin SPV Verification"]
-        B2["Outbound zBTC → BTC: FROST Taproot Vault (Fast Cap) + BitVM2 ZK Bridge (1-of-N)"]
-        B3["Babylon-Style BTC Checkpoints: StateRoot + MomentumQC Anchored on Bitcoin"]
+    subgraph PillarDAG["Layer 2: Momentum-Mahi v5 Asynchronous Meta-DAG (Pi 5 Sovereign Envelope)"]
+        SH["Profile B: Source-Native Steelhead (3Δ Mysticeti-C LEDGER + 5Δ Mahi-Mahi CONTROL)<br/>Fallback Profile C-AS: Pure Overlapping-Wave Mahi-Mahi (50B Ordered Parent Bitmap)"]
     end
 
-    S1 --> W1
-    S2 --> W1
-    W1 -->|"Home-Pillar Rendezvous Routing"| FP
-    W1 -->|"Shared Mailbox Summaries"| SO
-    FP --> PR
-    SO --> PR
-    PR --> B1
-    PR --> B2
-    PR --> B3
+    subgraph Projection["Layer 3: Engine-Neutral Adapter & 1-Second Virtual Momentums (go-zenon-v1)"]
+        ADAPT["3-Horizon Crash-Safe Adapter (ZDC-MM-ER-01) + Kahn Causal Topo-Sort (F1 == F0)"]
+        MOM["Momentum v3 (Frozen smt-v1 StateRoot) → Momentum v4 (1.0s Cadence, 0 Reorgs)"]
+    end
+
+    subgraph BitcoinL1["Ultimate PoW Anchor & BTC Settlement"]
+        BTC["0-Byte Taproot-Tweaked Full-256b Checkpoints + FROST Vault + BitVM2 ZK Bridge"]
+    end
+
+    CH <-->|"Feeless 3Δ/5Δ Open & Settle"| SentinelTier
+    SentinelTier --> PillarDAG
+    PillarDAG --> ADAPT
+    ADAPT --> MOM
+    MOM <-->|"SettlementContract (#13) + StateRoot Proofs"| ZENO
+    MOM -->|"Strict Integer-Second Engine API"| ZVM
+    MOM --> BTC
+    ZENO -->|"d_btc ZK_VALIDITY Proof (C12 Fix)"| BTC
 ```
 
 ---
 
-## 4. Summary Comparison Matrix
+## 4. Zero Rollout Dependency on `Zeno-L2`
 
-| Metric / Property | Legacy `go-zenon` / `LegacyDposV1` | Narwhal + Tusk *(EuroSys '22)* | Sui Mysticeti-FPC *(NDSS '25)* | Mahi-Mahi *(ICDCS '25)* | **Momentum-Mahi (`go-zenon-v1`)** |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **DAG Certification** | N/A (1 leader / 10s) | Certified (`2f+1` QC/vertex) | **Uncertified** (1 sig/vertex) | **Uncertified** (1 sig/vertex) | **Uncertified** (1 sig/vertex) |
-| **Asynchronous Liveness** | No (stalls/splits >30 blks) | **Yes** (random coin) | No (partial sync timeouts) | **Yes** (threshold coin) | **Yes** (`5Δ` BLS threshold coin) |
-| **Owned Account Finality** | 10s – 300s | ~3,000 ms (`6–9Δ`) | **~200 ms (`2Δ`)** | ~650 ms (`4–5Δ`) | **~200 ms (`2Δ` FastPath)** |
-| **Shared Contract Finality** | 20s – 300s (2 momentums) | ~3,000 ms (`6–9Δ`) | **~400 ms (`3Δ`)** | **~650 ms (`4–5Δ`)** | **~400 ms normal / ~650 ms async** |
-| **Max Reorg Depth** | `30` momentums (5 min) | `0` (BFT) | `0` (BFT) | `0` (BFT) | **`0` (Instant BFT Finality)** |
-| **Raw L1 Throughput** | ~10 – 28 TPS (pre-tuning) | 130k – 200k TPS | 100k – 200k+ TPS | 100k – 350k+ TPS | **250,000 – 400,000 TPS** |
-| **Bitcoin L2 Rollup + DAS TPS** | Unsafe (reorgable) | Not native | Not native | Not native | **10.4M (unsharded) → 400M+ (DAS)** |
-
----
-
-## 5. How to Navigate This Guide
-
-* **Start with Research & Forensics:** Read [2020 Whitepaper vs. Mainnet Forensics](/docs/research/whitepaper-vs-mainnet), [Community & Developer Commons Synthesis](/docs/research/community-and-commons-synthesis), [DAG-BFT Protocol Comparison](/docs/research/dag-bft-comparison), and [First-Principles Throughput Math](/docs/research/throughput-and-scaling-math).
-* **Audit the Normative Protocol Rules:** Inspect [System Model & Cryptography](/docs/specification/system-model-and-crypto), [Sentinel Workers & Routing](/docs/specification/sentinel-workers-and-routing), [Uncertified Meta-DAG & Proofs](/docs/specification/uncertified-meta-dag), and [Virtual Momentum Projection](/docs/specification/virtual-momentum-projection).
-* **Examine Bitcoin L2 & `go-zenon-v1` Engineering:** Review [Project Zeno Domain Settlement](/docs/bitcoin-l2/zeno-domain-settlement), [FROST + BitVM2 Bitcoin Bridge](/docs/bitcoin-l2/trust-minimized-btc-bridge), [`go-zenon-v1` Implementation Blueprint](/docs/implementation/go-zenon-v1-blueprint), and [Bend + Lean Formal Verification](/docs/implementation/formal-verification-and-fuzzing).
-* **Review the Governance Plan:** See the [Staged Spork Upgrade Roadmap](/docs/roadmap/staged-spork-roadmap) and the [LLM & Auditor Hostile-Review Guide](/docs/roadmap/llm-hostile-review-guide).
+**`Momentum-Mahi v5` does NOT wait on `Zeno-L2`, and `Zeno-L2` does NOT wait on `Momentum-Mahi v5`.**
+* L1 consensus upgrades cleanly (`Stage 0` Transport → `Stage 1` `StateRootSpork` `Momentum v3` → `Stage 2` `MetaDagSpork` `Momentum v4`) with **zero external VM dependencies**.
+* By adopting `Zeno-L2`'s exact frozen `smt-v1` `SHA3-256` state tree in `Stage 1` and preserving `1-second` integer timestamps in `Stage 2`, both `Zeno-L2` (`OffchainExecutionSpork`) and `ZVM` plug in seamlessly before or after the Meta-DAG cutover.

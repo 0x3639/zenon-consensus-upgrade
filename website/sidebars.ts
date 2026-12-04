@@ -5,7 +5,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'doc',
       id: 'intro',
-      label: 'Executive Overview',
+      label: 'Executive Overview (v5)',
     },
     {
       type: 'category',
@@ -20,7 +20,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Normative Specification',
+      label: 'Normative Specification (v5)',
       collapsed: false,
       items: [
         'specification/system-model-and-crypto',
@@ -31,7 +31,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Bitcoin L2 & Settlement',
+      label: 'Bitcoin L2 & Zeno Alignment',
       collapsed: false,
       items: [
         'bitcoin-l2/zeno-domain-settlement',
@@ -49,10 +49,11 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Roadmap & Governance',
+      label: 'Rollout, Audit & Governance',
       collapsed: false,
       items: [
         'roadmap/staged-spork-roadmap',
+        'roadmap/hostile-review-v4-disposition',
         'roadmap/llm-hostile-review-guide',
       ],
     },

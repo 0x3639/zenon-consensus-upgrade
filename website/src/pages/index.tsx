@@ -14,66 +14,66 @@ interface DocCard {
 const CARDS: DocCard[] = [
   {
     index: '01 · RESEARCH',
-    title: 'Whitepaper, Commons & DAG-BFT Evaluation',
-    desc: 'Forensics comparing the 2020 Zenon Whitepaper, roadmap.zenon.foo, TminusZ/zenon-developer-commons, Narwhal & Tusk, Mysticeti, and Mahi-Mahi.',
+    title: 'Steelhead, Mahi-Mahi, Bluestreak & Starfish',
+    desc: 'Why mandatory asynchronous liveness selects Steelhead (Profile B) and Mahi-Mahi (Profile C-AS), alongside Bluestreak sparse DAGs and Frontier RFC-00–05.',
     to: '/docs/research/dag-bft-comparison',
-    cta: 'Read research evaluation →',
+    cta: 'Read DAG-BFT evaluation →',
   },
   {
     index: '02 · META-DAG SPEC',
-    title: 'Momentum-Mahi Normative Protocol',
-    desc: 'Full RFC-2119 specification: 2Δ woven Block-Lattice FastPath, 3Δ Mysticeti-C + 5Δ Mahi-Mahi coin fallback, BLS12-381 + FROST DKG, and Equi-X.',
+    title: 'Momentum-Mahi v5 Normative Protocol',
+    desc: 'Reconciled ZDC-MM-ER-01 spec: Steelhead LEDGER/CONTROL domains, ordered 50B parent bitmaps, quantized virtual-share BLS coin, and Q1 Sentinel relay.',
     to: '/docs/specification/uncertified-meta-dag',
-    cta: 'Inspect protocol spec →',
+    cta: 'Inspect v5 protocol spec →',
   },
   {
     index: '03 · PROJECTION',
-    title: 'Virtual Momentums & Kahn Topo-Sort',
-    desc: 'Algorithm 1 deterministic SubDAG-to-Momentum projection, causal intra-wave Send → Receive ordering, inline ContractReceive, and v3/v4 schemas.',
+    title: 'Engine-Neutral Adapter & 1s Momentums',
+    desc: '3-horizon crash-safe adapter (HR-01..12), Order-Then-Execute (F1) serial equivalence, Zeno-L2 Momentum v3 StateRoot, and ZVM integer-second safety.',
     to: '/docs/specification/virtual-momentum-projection',
     cta: 'View projection engine →',
   },
   {
-    index: '04 · BITCOIN L2',
-    title: 'Project Zeno & FROST / BitVM2 Bridge',
-    desc: 'Multi-million TPS Domain Settlement Layer, L1_RELAYED Bitcoin SPV, Dual-Tier FROST Taproot + BitVM2 ZK bridge, and Babylon BTC checkpoints.',
-    to: '/docs/bitcoin-l2/trust-minimized-btc-bridge',
-    cta: 'Explore Bitcoin L2 →',
+    index: '04 · BITCOIN L2 & EDGE',
+    title: '5 Scaling Regimes to Unbounded Edge TPS',
+    desc: 'Feeless L1 Block-Lattice, Zeno-L2 ZK Rollups, Sentinel 2D AVID + DAS, BitVM2 + Zeno ZK_VALIDITY vaults, and unbounded PTLC / Commit Channel edge TPS.',
+    to: '/docs/research/throughput-and-scaling-math',
+    cta: 'Explore 5 scaling regimes →',
   },
   {
     index: '05 · GO-ZENON-V1',
-    title: 'go-zenon-v1 Implementation Blueprint',
-    desc: 'Exact package mapping onto 0x3639/go-zenon-v1: L0–L9 DAG, ConsensusSwitcher, 256-striped AccountPool, Bend + Lean laws, and 3-way fuzzing.',
+    title: 'go-zenon-v1 Blueprint & Pi 5 Envelope',
+    desc: 'Exact L0–L9 package mapping onto 0x3639/go-zenon-v1: ZDC-MM-ER-01 adapter seam, 25 Mbps egress shaper, 256-striped AccountPool, and Bend + Lean laws.',
     to: '/docs/implementation/go-zenon-v1-blueprint',
     cta: 'Open code blueprint →',
   },
   {
-    index: '06 · GOVERNANCE',
-    title: 'Staged Spork Roadmap & LLM Audit Guide',
-    desc: 'Four additive spork phases (Stage 0 → Phase A → Phase B → Phase C), operator hardware budgets, decision gates, and hostile LLM review checklist.',
-    to: '/docs/roadmap/staged-spork-roadmap',
-    cta: 'Review upgrade roadmap →',
+    index: '06 · ROLLOUT & AUDIT',
+    title: '4-Stage Rollout & 31-Finding Audit Ledger',
+    desc: 'Zero-halt spork rollout independent of Zeno-L2, plus point-by-point v5 dispositions for all 31 findings in Hostile Review ZDC-FRONTIER-MM4-HR-001.',
+    to: '/docs/roadmap/hostile-review-v4-disposition',
+    cta: 'Read v4→v5 audit ledger →',
   },
 ];
 
 export default function Home(): ReactNode {
   return (
     <Layout
-      title="Momentum-Mahi · Zenon Consensus Upgrade & Bitcoin L2 Specification"
-      description="Community guide, research synthesis, and implementation specification for upgrading Zenon Network of Momentum (go-zenon-v1) to Momentum-Mahi asynchronous uncertified DAG-BFT consensus.">
+      title="Momentum-Mahi v5 · Asynchronous Meta-DAG Consensus & Unbounded Edge Scaling"
+      description="Reconciled v5 community specification for upgrading Zenon Network of Momentum (go-zenon-v1) to asynchronous uncertified Meta-DAG consensus (Steelhead / Mahi-Mahi) with unbounded edge TPS and trust-minimized Bitcoin L2 settlement.">
       <main className={styles.page}>
         {/* Hero Card */}
         <section className={styles.heroCard}>
           <div className={styles.heroTop}>
             <span className="znn-chip znn-chip-ok">
               <span className="znn-dot" />
-              COMMUNITY RFC · ZNN-SPEC-CONSENSUS-V4
+              COMMUNITY RFC · ZNN-SPEC-CONSENSUS-V5
             </span>
             <span className="znn-chip znn-chip-wait">
-              MYSTICETI-FPC + MAHI-MAHI ASYNC DAG
+              MANDATORY ASYNC LIVENESS · STEELHEAD + MAHI-MAHI
             </span>
             <span className="znn-chip znn-chip-pink">
-              TARGET: 0X3639/GO-ZENON-V1
+              UNBOUNDED EDGE TPS · ZENO-INDEPENDENT
             </span>
           </div>
 
@@ -81,30 +81,35 @@ export default function Home(): ReactNode {
             <div>
               <h1 className={styles.heroTitle}>
                 Unleashing Zenon&apos;s Dual Ledger with{' '}
-                <span className={styles.heroAccent}>Momentum-Mahi.</span>
+                <span className={styles.heroAccent}>Momentum-Mahi v5.</span>
               </h1>
               <p className={styles.heroSub}>
-                A complete research evaluation, formal specification, and staged
-                spork roadmap for upgrading{' '}
-                <strong>Network of Momentum</strong> (<code>go-zenon-v1</code>)
-                to an uncertified, clockless asynchronous Meta-DAG—delivering{' '}
-                <strong>~200 ms Block-Lattice FastPath</strong>,{' '}
-                <strong>zero-reorg BFT finality</strong>, and{' '}
-                <strong>multi-million TPS Bitcoin Layer-2 settlement</strong>.
+                Reconciled with{' '}
+                <strong>Frontier Hostile Review &amp; ZDC-MM-ER-01</strong>:
+                upgrading <strong>Network of Momentum</strong> (
+                <code>go-zenon-v1</code>) to an{' '}
+                <strong>
+                  asynchronously live uncertified Meta-DAG (Steelhead /
+                  Mahi-Mahi)
+                </strong>
+                —delivering <strong>~350 ms (3Δ) healthy commits</strong>,{' '}
+                <strong>guaranteed 5Δ coin progress under attack</strong>,{' '}
+                <strong>0-reorg finality</strong>, and{' '}
+                <strong>unbounded TPS at the network edges</strong>.
               </p>
               <div className={styles.heroActions}>
                 <Link className={styles.btnPrimary} to="/docs/intro">
-                  Read the Proposal
+                  Read v5 Proposal
                 </Link>
                 <Link
                   className={styles.btnSecondary}
                   to="/docs/roadmap/staged-spork-roadmap">
-                  Upgrade Roadmap
+                  4-Stage Rollout
                 </Link>
                 <Link
                   className={styles.btnSecondary}
-                  to="/docs/implementation/go-zenon-v1-blueprint">
-                  go-zenon-v1 Blueprint
+                  to="/docs/roadmap/hostile-review-v4-disposition">
+                  31-Item Audit Ledger
                 </Link>
                 <Link
                   className={styles.btnSecondary}
@@ -116,14 +121,14 @@ export default function Home(): ReactNode {
 
             <div className={styles.benchCard}>
               <div className={styles.benchHd}>
-                <span>WAN BFT FINALITY LATENCY (LOG SCALE)</span>
-                <span>LOWER = FASTER</span>
+                <span>FINALITY &amp; ASYNC RESILIENCE COMPARISON</span>
+                <span>MANDATORY ASYNC</span>
               </div>
               <div className={styles.benchBody}>
                 <div className={styles.barRow}>
                   <div className={styles.barMeta}>
                     <span className={styles.barName}>
-                      LegacyDposV1 (30-blk reorg window)
+                      LegacyDposV1 (30-blk reorg, sync slots)
                     </span>
                     <span className={styles.barVal}>10s – 300s</span>
                   </div>
@@ -137,7 +142,7 @@ export default function Home(): ReactNode {
                 <div className={styles.barRow}>
                   <div className={styles.barMeta}>
                     <span className={styles.barName}>
-                      Narwhal + Tusk (Certified DAG)
+                      Narwhal + Tusk (Certified Async DAG)
                     </span>
                     <span className={styles.barVal}>~3,000 ms (6–9Δ)</span>
                   </div>
@@ -151,9 +156,9 @@ export default function Home(): ReactNode {
                 <div className={styles.barRow}>
                   <div className={styles.barMeta}>
                     <span className={styles.barName}>
-                      Mahi-Mahi Async Coin Fallback
+                      Mahi-Mahi Pure Async Fallback (Profile C-AS)
                     </span>
-                    <span className={styles.barVal}>~650 ms (5Δ)</span>
+                    <span className={styles.barVal}>~650 ms exp. (5Δ)</span>
                   </div>
                   <div className={styles.barTrack}>
                     <div
@@ -165,28 +170,28 @@ export default function Home(): ReactNode {
                 <div className={styles.barRow}>
                   <div className={styles.barMeta}>
                     <span className={styles.barName}>
-                      Momentum-Mahi Shared Path
+                      Steelhead Healthy Path (Profile B · 50B Bitmap)
                     </span>
-                    <span className={styles.barVal}>~400 ms (3Δ)</span>
+                    <span className={styles.barVal}>~350 ms (3Δ)</span>
                   </div>
                   <div className={styles.barTrack}>
                     <div
                       className={`${styles.barFill} ${styles.fillZnn}`}
-                      style={{width: '29%'}}
+                      style={{width: '26%'}}
                     />
                   </div>
                 </div>
                 <div className={styles.barRow}>
                   <div className={styles.barMeta}>
                     <span className={styles.barName}>
-                      Momentum-Mahi Lattice FastPath
+                      Edge PTLCs, Lightning &amp; Commit Channels
                     </span>
-                    <span className={styles.barVal}>~200 ms (2Δ)</span>
+                    <span className={styles.barVal}>1 RTT · Unbounded TPS</span>
                   </div>
                   <div className={styles.barTrack}>
                     <div
                       className={`${styles.barFill} ${styles.fillPlasma}`}
-                      style={{width: '18%'}}
+                      style={{width: '14%'}}
                     />
                   </div>
                 </div>
@@ -217,37 +222,37 @@ export default function Home(): ReactNode {
           className={styles.stripCard}
           aria-label="Target protocol metrics">
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Lattice FastPath</span>
+            <span className={styles.statLabel}>Healthy DAG Commit</span>
             <span className={`${styles.statValue} ${styles.statZnn}`}>
-              ~200 ms (2Δ)
+              ~350 ms (3Δ)
             </span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Shared BFT Commit</span>
+            <span className={styles.statLabel}>Async Coin Progress</span>
             <span className={`${styles.statValue} ${styles.statQsr}`}>
-              ~400 ms (3Δ)
+              5Δ Guaranteed
             </span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Async Coin Fallback</span>
-            <span className={styles.statValue}>~650 ms (5Δ)</span>
+            <span className={styles.statLabel}>Public Momentum</span>
+            <span className={styles.statValue}>1.0 s (0 Reorgs)</span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Raw L1 Lattice TPS</span>
+            <span className={styles.statLabel}>Pillar Control Wire</span>
             <span className={`${styles.statValue} ${styles.statZnn}`}>
-              250k – 400k
+              0.75–3.55 Mbps
             </span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Rollup / DAS L2 TPS</span>
+            <span className={styles.statLabel}>Rollup / DAS DA Cap</span>
             <span className={`${styles.statValue} ${styles.statQsr}`}>
               10M – 400M+
             </span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statLabel}>Max Reorg Depth</span>
+            <span className={styles.statLabel}>Edge Channel TPS</span>
             <span className={`${styles.statValue} ${styles.statPink}`}>
-              0 Blocks
+              Unbounded
             </span>
           </div>
         </section>
@@ -272,8 +277,8 @@ export default function Home(): ReactNode {
         <section className={styles.matrixCard}>
           <div className={styles.cardHd}>
             <span>
-              What Actually Bounds Theoretical Throughput? (5 Physical Scaling
-              Regimes)
+              The 5 Concentric Scaling Regimes (Sovereign Core → Unbounded Edge
+              TPS)
             </span>
             <span className={styles.cardTag}>FIRST-PRINCIPLES CAPACITY</span>
           </div>
@@ -282,37 +287,38 @@ export default function Home(): ReactNode {
               <thead>
                 <tr>
                   <th>Scaling Regime</th>
-                  <th>Active Physical Bottleneck</th>
+                  <th>Hardware &amp; Active Physical Bound</th>
                   <th>First-Principles Equation</th>
-                  <th>Theoretical Ceiling</th>
+                  <th>Capacity Ceiling</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>0. Raw L1 Block-Lattice</td>
+                  <td>0. Feeless L1 Block-Lattice</td>
                   <td>
-                    Pillar/Sentinel verify + 256-striped{' '}
-                    <code>AccountPool</code> Pebble IOPS
+                    <strong>Pi 5 Sovereign Pillar</strong> (<code>25 Mbps</code>{' '}
+                    up, <code>RFC-00</code>) → <code>1 Gbps</code> enterprise
+                    ceiling
                   </td>
                   <td className={styles.mono}>
-                    ~250 B/tx across 32-core striped AccountPool + 32B Sentinel
-                    BatchDigests
+                    250–2,000 complete pay/s (Pi 5) · 250k–400k raw blocks/s (1
+                    Gbps server)
                   </td>
                   <td>
                     <span className="znn-chip znn-chip-ok">
-                      250,000 – 400,000 TPS
+                      Sovereign → 400k blk/s
                     </span>
                   </td>
                 </tr>
                 <tr>
-                  <td>1. Unsharded Rollup DA</td>
+                  <td>1. Unsharded Zeno-L2 Rollup DA</td>
                   <td>
-                    Single-node NIC ingress (<code>1 Gbps = 125 MB/s</code>{' '}
-                    mirroring 100% of state-diffs)
+                    Single-node <code>1 Gbps = 125 MB/s</code> state-diff mirror
+                    (<code>&lt;0.5%</code> L1 Pillar load)
                   </td>
                   <td className={styles.mono}>
-                    (125 MB/s) ÷ (12 B/tx compressed ZK state-diff) [&lt;0.5% L1
-                    load]
+                    (125 MB/s) ÷ (12 B/tx compressed ZK state-diff) [data-plane
+                    bound]
                   </td>
                   <td>
                     <span className="znn-chip znn-chip-wait">
@@ -321,13 +327,14 @@ export default function Home(): ReactNode {
                   </td>
                 </tr>
                 <tr>
-                  <td>2. Sharded Sentinel DAS</td>
+                  <td>2. Sharded Sentinel VID + DAS</td>
                   <td>
-                    Aggregate Sentinel network bandwidth (<code>S</code> shards
-                    × <code>B_shard</code>)
+                    Provisioned Sentinels running <code>2D AVID (R6)</code> /{' '}
+                    <code>RedStuff (R5)</code> + DAS
                   </td>
                   <td className={styles.mono}>
-                    (100 shards × 50 MB/s) ÷ (12 B/tx) [scales linearly O(S)]
+                    (100 shards × 50 MB/s) ÷ (12 B/tx) [scales linearly O(S)
+                    with Sentinels]
                   </td>
                   <td>
                     <span className="znn-chip znn-chip-ok">
@@ -338,11 +345,11 @@ export default function Home(): ReactNode {
                 <tr>
                   <td>3. Recursive ZK Proof Anchor</td>
                   <td>
-                    Pillar batch-pairing CPU (<code>Groth16</code> ~0.2 ms
-                    amortized/core; Sovereign DA)
+                    Validium / Sovereign DA + L1 batch-pairing verify (prover
+                    cluster bound)
                   </td>
                   <td className={styles.mono}>
-                    80,000 proofs/s (16 cores) × (10k–100k txs/recursive proof)
+                    Batch SNARK verify × (10k–100k txs per recursive proof)
                   </td>
                   <td>
                     <span className="znn-chip znn-chip-pink">
@@ -353,11 +360,12 @@ export default function Home(): ReactNode {
                 <tr>
                   <td>4. Edge PTLCs &amp; Commit Channels</td>
                   <td>
-                    Zero L1/DA bytes per off-chain hop (~200 ms FastPath channel
-                    open/close)
+                    Zero L1 consensus or DA bytes per off-chain hop (feeless L1
+                    open/settle)
                   </td>
                   <td className={styles.mono}>
-                    O(Active Peer-to-Peer Channel Pairs)
+                    O(Active Peer-to-Peer PTLC, Lightning &amp; Agent Channel
+                    Pairs)
                   </td>
                   <td>
                     <span className="znn-chip znn-chip-ok">Unbounded Edge</span>

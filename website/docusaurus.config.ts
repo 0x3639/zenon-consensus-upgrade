@@ -3,9 +3,9 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
-  title: 'Momentum-Mahi',
+  title: 'Momentum-Mahi v5',
   tagline:
-    'Asynchronous Dual-Path Uncertified Meta-DAG Consensus & Multi-Million TPS Bitcoin Layer-2 Specification for Zenon Network of Momentum (go-zenon-v1).',
+    'Asynchronous Uncertified Meta-DAG Consensus (Steelhead / Mahi-Mahi), Unbounded Edge TPS & Trust-Minimized Bitcoin L2 Specification for Zenon (go-zenon-v1).',
   favicon: 'img/favicon.svg',
 
   url: 'https://0x3639.com',
@@ -64,7 +64,7 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'Momentum-Mahi',
+      title: 'Momentum-Mahi · v5',
       logo: {
         alt: 'Zenon Consensus Upgrade mark',
         src: 'img/logo.svg',
@@ -100,12 +100,12 @@ const config: Config = {
         },
         {
           to: '/docs/roadmap/staged-spork-roadmap',
-          label: 'Roadmap',
+          label: 'Rollout',
           position: 'left',
         },
         {
-          to: '/docs/references',
-          label: 'Sources',
+          to: '/docs/roadmap/hostile-review-v4-disposition',
+          label: 'v4→v5 Audit',
           position: 'left',
         },
         {
@@ -132,7 +132,7 @@ const config: Config = {
               to: '/docs/research/whitepaper-vs-mainnet',
             },
             {
-              label: 'Mysticeti vs Mahi-Mahi Evaluation',
+              label: 'Mysticeti, Starfish & Bluestreak',
               to: '/docs/research/dag-bft-comparison',
             },
             {
@@ -174,12 +174,12 @@ const config: Config = {
           title: 'Ecosystem & Sources',
           items: [
             {
-              label: 'Staged Spork Roadmap',
+              label: '4-Stage Decoupled Rollout',
               to: '/docs/roadmap/staged-spork-roadmap',
             },
             {
-              label: 'Hostile LLM Review Protocol',
-              to: '/docs/roadmap/llm-hostile-review-guide',
+              label: 'v4→v5 Hostile Review Ledger (31 IDs)',
+              to: '/docs/roadmap/hostile-review-v4-disposition',
             },
             {
               label: '0x3639/go-zenon-v1',
@@ -190,13 +190,17 @@ const config: Config = {
               href: 'https://github.com/TminusZ/zenon-developer-commons',
             },
             {
-              label: 'roadmap.zenon.foo',
-              href: 'https://roadmap.zenon.foo/',
+              label: 'Zeno-L2 Organization',
+              href: 'https://github.com/Zeno-L2',
+            },
+            {
+              label: 'Sourced Bibliography',
+              to: '/docs/references',
             },
           ],
         },
       ],
-      copyright: `Momentum-Mahi Consensus Upgrade Specification · Community Draft for Network of Momentum (go-zenon-v1)`,
+      copyright: `Momentum-Mahi v5 Consensus Upgrade Specification (ZNN-SPEC-CONSENSUS-v5) · Community Draft for Network of Momentum (go-zenon-v1)`,
     },
     prism: {
       theme: prismThemes.github,

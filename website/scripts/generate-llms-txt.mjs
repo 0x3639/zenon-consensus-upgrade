@@ -107,23 +107,30 @@ const ORDERED_DOCS = [
   {
     rel: 'roadmap/staged-spork-roadmap.md',
     route: '/docs/roadmap/staged-spork-roadmap',
-    title: 'Staged Spork Upgrade Roadmap & Node Hardware Budgets',
+    title: '4-Stage Decoupled Spork Rollout & Sovereign Pi 5 Hardware Envelope (v5)',
     summary:
-      'Four additive spork stages (Stage 0 → Phase A → Phase B → Phase C), node hardware/bandwidth targets, and Pillar governance gates.',
+      'Zero-halt 4-stage spork rollout independent of Zeno-L2, Raspberry Pi 5 sovereign validator envelope, and parallel ecosystem tracks.',
+  },
+  {
+    rel: 'roadmap/hostile-review-v4-disposition.md',
+    route: '/docs/roadmap/hostile-review-v4-disposition',
+    title: 'Hostile Review Disposition Ledger (ZDC-FRONTIER-MM4-HR-001 & ZDC-MM-ER-01: All 31 IDs)',
+    summary:
+      'Point-by-point v5 mathematical repairs, scoping dispositions, and G1–G8 qualification gates for C01–C12, H01–H17, M01–M02, and HR-01–HR-12.',
   },
   {
     rel: 'roadmap/llm-hostile-review-guide.md',
     route: '/docs/roadmap/llm-hostile-review-guide',
-    title: 'LLM-Friendly Context & Hostile-Review Protocol',
+    title: 'LLM-Friendly Context & v5 Re-Audit Protocol',
     summary:
-      'Instructions and copy-paste prompts for adversarial LLM consensus audits and go-zenon-v1 work-package planning.',
+      'Instructions and copy-paste prompts for Round-2 adversarial LLM consensus audits and go-zenon-v1 work-package planning.',
   },
   {
     rel: 'references.md',
     route: '/docs/references',
-    title: 'Master Sourced Bibliography & Attribution',
+    title: 'Master Sourced Bibliography & Attribution (v5)',
     summary:
-      'Complete academic citations, RFCs, Zenon whitepaper, roadmap.zenon.foo, TminusZ/zenon-developer-commons, and 0x3639/go-zenon-v1 sources.',
+      'Complete academic citations, Frontier corpus (RFC-00–05, Vol. I–III, ZDC-MM-ER-01, Impulse-Z), Bluestreak, Starfish, Steelhead, Zeno-L2, and go-zenon-v1.',
   },
 ];
 
@@ -149,30 +156,31 @@ function stripFrontmatterAndAdmonitions(raw) {
 }
 
 const llmsIndexLines = [
-  '# Momentum-Mahi: Zenon Consensus Upgrade & Bitcoin L2 Specification (ZNN-SPEC-CONSENSUS-v4)',
+  '# Momentum-Mahi v5: Asynchronous Meta-DAG Consensus, Unbounded Edge TPS & Bitcoin L2 Specification (ZNN-SPEC-CONSENSUS-v5)',
   '',
-  '> Community specification, research synthesis, and implementation blueprint for upgrading Zenon Network of Momentum (`0x3639/go-zenon-v1`) from single-leader 10s DPoS (`LegacyDposV1`) to an asynchronous dual-path uncertified Meta-DAG (`Mysticeti-FPC` 2Δ FastPath + `Mysticeti-C` 3Δ + `Mahi-Mahi` 5Δ threshold-coin fallback) with Project Zeno Domain Settlement and FROST/BitVM2 Bitcoin L2 integration.',
+  '> Reconciled v5 community specification, research synthesis, 31-finding Hostile Review disposition ledger (`ZDC-FRONTIER-MM4-HR-001` + `ZDC-MM-ER-01`), and `0x3639/go-zenon-v1` blueprint for upgrading Zenon Network of Momentum to mandatory asynchronous uncertified Meta-DAG consensus (`Steelhead` Profile B / `Mahi-Mahi` Profile C-AS, 50B ordered parent bitmaps) with unbounded edge TPS across 5 concentric scaling regimes and Zeno-L2 / ZVM / BitVM2 compatibility.',
   '',
   '## Single-File Complete Context (Recommended for LLMs)',
   '',
-  `- [Complete Concatenated Specification (llms-full.txt)](${PAGES_BASE}/llms-full.txt): Single plain-Markdown bundle containing all 16 chapters (~135 KB) with YAML frontmatter stripped and zero JSX clutter.`,
+  `- [Complete Concatenated Specification (llms-full.txt)](${PAGES_BASE}/llms-full.txt): Single plain-Markdown bundle containing all 17 chapters (~150 KB) with YAML frontmatter stripped and zero JSX clutter.`,
   '- Repository: https://github.com/0x3639/zenon-consensus-upgrade',
   '- Target Implementation Repository: https://github.com/0x3639/go-zenon-v1',
   '',
-  '## Chapters (Ordered for Sequential Reading & Hostile Audit)',
+  '## Chapters (Ordered for Sequential Reading & Hostile Re-Audit)',
   '',
 ];
 
 const fullParts = [
-  '# MOMENTUM-MAHI: COMPLETE SPECIFICATION & RESEARCH BUNDLE (ZNN-SPEC-CONSENSUS-v4)',
+  '# MOMENTUM-MAHI V5: COMPLETE SPECIFICATION, RECONCILIATION & RESEARCH BUNDLE (ZNN-SPEC-CONSENSUS-v5)',
   '',
   'Repository: https://github.com/0x3639/zenon-consensus-upgrade',
   `Documentation Portal: ${PAGES_BASE}/`,
   'Target Node Codebase: https://github.com/0x3639/go-zenon-v1',
   '',
-  'This single-file Markdown bundle contains all 16 chapters of the Momentum-Mahi consensus upgrade',
-  'research synthesis, normative protocol specification, Bitcoin L2 / Project Zeno architecture,',
-  'go-zenon-v1 engineering blueprint, staged spork roadmap, and sourced bibliography.',
+  'This single-file Markdown bundle contains all 17 chapters of the Momentum-Mahi v5 consensus upgrade,',
+  'incorporating Frontier Volumes I–III, Hostile Review ZDC-FRONTIER-MM4-HR-001 (31/31 findings),',
+  'Engineering Reconciliation ZDC-MM-ER-01 (Steelhead + Mahi-Mahi + 3-horizon adapter), Bluestreak,',
+  'Starfish-Speed, Zeno-L2 / ZVM / BitVM2 alignment, and the 5 concentric regimes to unbounded edge TPS.',
   '',
 ];
 

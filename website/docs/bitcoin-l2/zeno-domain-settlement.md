@@ -1,59 +1,68 @@
 ---
 id: zeno-domain-settlement
-title: Project Zeno Domain Settlement & L1/L2 State Alignment
-sidebar_label: Project Zeno Settlement
+title: Zeno-L2 & ZVM Compatibility Contract (v5)
+sidebar_label: Zeno-L2 & ZVM Alignment
 ---
 
-# Project Zeno Domain Settlement Layer & L1/L2 State Alignment
+# `Zeno-L2` & `ZVM` Compatibility Contract (`ZC-01`–`ZC-10`)
 
-Momentum-Mahi is engineered to pair natively with the **Project Zeno Domain Settlement (DS) Layer** specified in [`TminusZ/zenon-developer-commons`](https://github.com/TminusZ/zenon-developer-commons/tree/main/Project%20Zeno) (`SPEC.md`, `ARCHITECTURE.md`, `01_DOMAIN_SETTLEMENT_LAYER.md`, and `merkle-state/MERKLE_STATE_L2_ALIGNMENT.md` `[R15, R16]`).
+`Momentum-Mahi v5` is engineered against the live repositories in [`https://github.com/Zeno-L2`](https://github.com/Zeno-L2) (`zeno-docs`, `zeno-executor`, `zeno-devnet`, and [`digitalSloth/go-zenon`](https://github.com/digitalSloth/go-zenon/commit/2835c436b197fece5c76adf4ba8dc1decca2e3ea) `[R36, R37]`) as well as `Zenoglyphs VM (ZVM)` (`[R27]`), closing Hostile Review Findings **`H15`** and **`H16`**.
 
----
-
-## 1. The Core Scaling Separation
-
-Programmability on dual-ledger architectures fails if placed on the wrong layer: executing shared smart contracts directly on individual account-chains breaks atomicity, whereas forcing every validator to execute arbitrary VM bytecode inside every Momentum turns L1 into a centralized monolith.
-
-Project Zeno resolves this with a strict three-way invariant (`[R15]`):
-
-> **"Consensus orders. Executors compute. Settlement anchors."**
-
-* **Zenon L1 (`Momentum-Mahi`):** Orders canonical inputs (`L1_NATIVE` and `L1_RELAYED`), finalizes direct ZNN/QSR/`zBTC` account-chain transfers in `~200 ms`, and commits `Settlement` state roots in `~400 ms`.
-* **Execution Domains (Off-Chain Tenants):** Isolated execution environments (`domainId`) running WASM (Phase 1), EVM, Move, SVM, zkVMs, or custom Bitcoin orderbooks.
-* **`Settlement` Embedded Contract (On-Chain Anchor):** Tracks aggregate per-`(domainId, asset)` escrow conservation, chains contiguous batch commitments (`SubmitBatch`), verifies fraud/validity proofs (`proofData`), and releases proven withdrawals (`outboxRoot`).
+:::tip Zero Mutual Rollout Blocking
+**L1 consensus (`Momentum-Mahi v5`) does NOT depend on `Zeno-L2`, and `Zeno-L2` does NOT depend on `Momentum-Mahi v5`.**
+* `Momentum-Mahi v5` upgrades L1 ordering and feeless native Block-Lattice finality independently (`Stage 0 → Stage 1 → Stage 2`).
+* `Zeno-L2` can activate `OffchainExecutionSpork` either **before** the Meta-DAG cutover (atop `10s` `Momentum v3`) or **after** the Meta-DAG cutover (atop `1s` `Momentum v4`), with zero rework on either side because both share the frozen `smt-v1` state root and canonical `Momentum` interface.
+:::
 
 ---
 
-## 2. How Momentum-Mahi Supercharges Project Zeno
+## 1. Exact Alignment With `Zeno-L2` (`Phase 1` → `Phase 2` Mainnet)
 
-Under legacy `go-zenon` (`10s` blocks + `30-momentum` rollback risk), Project Zeno's off-chain `Ledger Follower` had to lag behind unfinalized Momentums to avoid reorged input sequences, and batch submissions suffered `20+` second round-trips.
+> **Governing Invariant (`Zeno-L2` & `Frontier`):** *"Consensus orders. Executors compute. Settlement anchors."*
 
-With **Momentum-Mahi**:
-1. **Zero-Reorg Canonical Input Stream (`MaxReorgDepth = 0`):** The moment Virtual Momentum `H` commits (~400 ms), its `MomentumContent` sequence is **irreversibly final**. Domain executors stream inputs from `H` immediately with zero reorg buffer!
-2. **Inline Deterministic `SubmitBatch` Execution:** Because `Algorithm 1` ([Virtual Momentum Projection](/docs/specification/virtual-momentum-projection)) executes embedded `ContractReceive` blocks inline during Virtual Momentum `H`, `SubmitBatch` anchors and updates `Settlement` custody state in **1 wave (~400 ms)** instead of 2 Momentums (`20s`).
-3. **Climbing the Proof Ladder to Instant Withdrawals (`Phase C`):**
-   * **Stage 1 (Bonded Attestation / Optimistic Window):** Bonded executors post `SubmitBatch`; watchers challenge invalid state roots within a challenge window.
-   * **Stage 2 (Succinct ZK Validity Proofs):** `Settlement.SubmitBatch` verifies a `192-byte Groth16` or `Plonk` proof (`VerifyZkBatchProof`) over `(preStateRoot, postStateRoot, inputRoot, outboxRoot, assetFlowSummary, daHash)`. Validated batches transition immediately to **`FINALIZED` in `~400 ms`**—allowing users to withdraw `zBTC` or ZTS to L1 (or trigger `BitVM2` BTC peg-outs) with **zero optimistic challenge delay**!
+Pillars **never** execute WASM, EVM, or foreign-chain bytecode on Layer 1 (`INV-02`, `ZC-09`). Instead, `Zeno-L2` anchors isolated execution domains into Zenon L1 through the **13th embedded contract**:
 
----
-
-## 3. Unified L1 / L2 Sparse Merkle State Tree (`internal/trie`)
-
-Following `Project Zeno/merkle-state/MERKLE_STATE_L2_ALIGNMENT.md` `[R16]`, both Zenon L1 (`Momentum.StateRoot` in v3/v4) and Project Zeno L2 domains share **one identical cryptographic Sparse Merkle Tree (SMT) core**:
-
-### 3.1 Exact Cryptographic Specification
-* **Tree Geometry:** Full-depth-`256` binary radix tree routed MSB-first (`bit 0 → left`, `bit 1 → right`) along a `32-byte` `path`.
-* **Hash Domain Separation (`SHA3-256`):**
+* **Contract Address:** `SettlementContract = z1qxemdeddedxsettlementxxxxxxxxxxqtmqrx9` (`OffchainExecutionSpork`, gated on `StateRootSpork`).
+* **Input Acceptance & Force-Inclusion (`follower.go` & `DecodeAssignedInput`):**
+  * Users submit ordinary `AccountBlock` sends (`CallL2`, `Deposit`, `DeployContractStart/Chunk/Finalize`, `UpgradeContract`, `BuyStorage`). Calls cost users **only feeless L1 `QSR` Plasma** (`0` ZNN call fee in baseline `DT-8`).
+  * `SettlementContract` assigns each accepted receive a monotonic `(domainId, ordinal)` index and folds `(canonical_input_bytes, MomentumHeight, MomentumTimestamp, MomentumHash)` into the domain's **running input hash chain**.
+  * `zeno-executor` (`internal/ledger/follower.go` `[R36]`) reads assigned ordinals via `ledger.getProof` against `Momentum.StateRoot`—guaranteeing native censorship-resistant force-inclusion (`SubmitBatch` is rejected if it skips any confirmed ordinal!).
+* **Two-Phase `Zeno-L2` Proving Architecture (`phase-2/SPEC.md` `[R36]`):**
+  1. **Phase 1 (Testnet Only — Live Today):** Runs WASM contracts under `ATTESTATION` (`WithdrawalDelay` finality).
+  2. **Phase 2 (Mainnet Target — `ZK_VALIDITY`):** A single deterministic Rust crate (`zeno-stf`) compiles both into the native executor worker and into a **zkVM guest (`SP1` / `RISC Zero`)** wrapped in a succinct SNARK (`Groth16` / `PLONK`). `SettlementContract.SubmitBatch` verifies one proof per batch over `(preStateRoot, postStateRoot, inputChainValue, outboxRoot, submitter)`—**acceptance equals immediate finality** (`S1`), with round-robin Pillar executors (`IMP-03`) and **zero optimistic dispute games**!
+* **Bug-Containment Conservation Invariant:** Regardless of proof system, `Settlement` Core enforces per-`(domainId, asset)` balance-blind conservation on every mutation:
   ```text
-  EmptyHash               = 0x0000...0000 (32 zero bytes)
-  LeafHash(path, value)   = SHA3-256(path[32] || value)          // Valid even when len(value) == 0!
-  InternalHash(left, right) =
-      EmptyHash                                  if left == EmptyHash and right == EmptyHash
-      SHA3-256(left[32] || right[32])            otherwise
+  totalReleased + pendingWithdrawalReserve <= totalDeposited     (ESCROW assets)
+  authorizedForeignRelease <= burnedSupply <= provenForeignLocks (MINTED assets, e.g. zBTC)
   ```
-* **Compact Proof Format:** `32-byte` 256-bit non-zero sibling bitmap + `k × 32-byte` non-empty sibling hashes (deepest-first), verified purely from `(root, path, value, proof)` with **zero DB access** (`~3–8 KB` per proof).
 
-### 3.2 Clean L1 vs. L2 Adapter Boundary (`internal/trie`)
-As documented in `MERKLE_STATE_L2_ALIGNMENT.md` `[R16]`:
-1. **Shared Frozen Core (`internal/trie/smtcore` at `L0/L1`):** Exposes pure path-based primitives `VerifyProofByPath`, `VerifyAbsenceByPath`, `RootOfLeaves`, and `StagingTree`—preserving `len(value) == 0` as a *present-empty* leaf (`SHA3-256(path) != 0`), which WASM/EVM L2 storage requires.
-2. **L1 Momentum Adapter (`internal/chain/statetree` at `L4`):** Pre-hashes variable-length `MomentumStore` keys (`path = SHA3-256(rawKey)`), filters frontier metadata prefixes, and maps logical patch deletions (`Delete(k)`) to `EmptyHash`—guaranteeing history-independent L1 `StateRoot`s that Light Sentries (`Syrius` mobile/browser) and `BitVM2` verifiers can check in microseconds!
+---
+
+## 2. Frozen `smt-v1` State Tree & Adapter Boundary (`common/trie`)
+
+Both `go-zenon-v1` (`Stage 1` `StateRootSpork`, `Momentum Version = 3`) and `Zeno-L2` (`zeno-stf`) pass the **exact same `smt-v1-test-vectors.json` conformance suite (`[R36, R37]`)**:
+
+1. **Frozen Consensus-Visible Core (`internal/trie/smtcore`):**
+   * Full-depth-`256` binary sparse Merkle tree (`MSB-first` along `32-byte` `path`).
+   * **Constant-Zero Empty Subtrees:** `EmptyHash = [32]byte{0}` at all 256 levels.
+   * **Unprefixed `SHA3-256` Node Hashes:**
+     ```text
+     LeafHash(path, value)     = SHA3-256(path[32] || value)        // Non-zero even when len(value) == 0!
+     InternalHash(left, right) = EmptyHash                          if left == 0 and right == 0
+                                 SHA3-256(left[32] || right[32])    otherwise
+     ```
+   * **Compact Proof Wire Format (`proof-format.md`):** `32-byte` 256-bit non-empty sibling bitmap + deepest-first `32-byte` sibling hashes (`~1.0–1.4 KB` per proof, verified via `VerifyProofByPath` / `VerifyAbsenceByPath` with zero DB reads).
+2. **Strict L1 vs. L2 Adapter Separation (`momentum_fold.go`):**
+   * **L1 `NodeTree` Adapter (`internal/chain/statetree`):** Pre-hashes raw DB keys (`path = SHA3-256(dbKey)`), commits strictly to the whitelisted account-store token balances (`0x03 || addr[20] || 0x03 || ...`) and embedded-contract storage (`0x03 || addr[20] || 0x04 || ...`), and folds empty values (`len(v) == 0`) to deletions for history-independence.
+   * **L2 `zeno-stf` `CompactTree` Adapter:** Calls the path-native API directly with `path = SHA3-256(cid || local_key)` and **preserves `len(v) == 0` as a present-empty leaf** distinct from `EmptyHash`!
+
+---
+
+## 3. Satisfying `Frontier` Gates `ZC-01`–`ZC-10` (Including `ZVM` `H16`)
+
+| Compatibility Gate (`Volume II §2.4`) | How `Momentum-Mahi v5` Satisfies It |
+| :--- | :--- |
+| **`ZC-01`–`ZC-03` (Historical & Ordinal Parity)** | Pre-spork Momentums (`1 .. H_cutover - 1`) replay with `0` hash diffs; post-spork `ProjectVirtualMomentum` preserves `Settlement` ordinal continuity and historical source-Send lookup (`ManifestV1`). |
+| **`ZC-04` & `ZC-08` (`1s` Cadence & `ZVM` Engine API `H16`)** | Coalescing internal `~350 ms` DAG cuts into **`1-second` public `Momentum v4` headers** guarantees strictly increasing integer Unix-second timestamps (`TimestampUnix > parent.TimestampUnix`), preventing Ethereum Paris Engine API `-38003` errors in `ZVM` (`1 Momentum = 1 EVM Block`) while scaling `MomentumsPerEpoch` `10×` (`8,640 → 86,400`) cleanly! |
+| **`ZC-05`–`ZC-07` (Replay, Finality & Escrow)** | `MaxReorgDepth = 0` eliminates `zeno-executor`'s two-phase reorg buffer; `SettlementContract` ABI, `outboxRoot` proofs, and per-`(domain, asset)` conservation remain 100% intact. |
+| **`ZC-09`–`ZC-10` (Role Independence & Safe Sporks)** | Zero L1 WASM/EVM execution; `10%` `D0` direct Pillar submission guarantees force-inclusion even if all `zeno-executor`s and Sentinels go offline; `Momentum v3` (`StateRootSpork`) and `Momentum v4` (`MetaDagSpork`) use strictly monotonic version numbers. |

@@ -1,93 +1,73 @@
 ---
 id: llm-hostile-review-guide
-title: LLM-Friendly Context & Hostile-Review Guide
+title: LLM-Friendly Context & v5 Re-Audit Guide
 sidebar_label: LLM Review & Context Guide
 ---
 
-# LLM-Friendly Context & Hostile-Review Protocol
+# LLM-Friendly Context & `v5` Adversarial Re-Audit Protocol
 
-This documentation repository is explicitly structured to be **machine-readable and LLM-friendly** (supporting the [`llms.txt` standard](https://llmstxt.org/)) so any engineer, Pillar operator, or community member can hand the entire specification to **Claude, GPT, Gemini, DeepSeek, Grok, or local reasoning models** for adversarial evaluation or clean-room code generation.
+This documentation repository is structured to be **machine-readable and LLM-friendly** (implementing the [`llms.txt` standard](https://llmstxt.org/)) so any engineer, Pillar operator, `Zenon Developer Commons` researcher, or community member can pass the complete **`Momentum-Mahi v5` (`ZNN-SPEC-CONSENSUS-v5`)** specification into **Claude, GPT, Gemini, DeepSeek, Grok, or local reasoning models** for adversarial re-evaluation (`Round 2` audit following `ZDC-FRONTIER-MM4-HR-001`) or clean-room work-package generation.
 
 ---
 
 ## 1. Single-File LLM Context Bundles (`llms.txt` & `llms-full.txt`)
 
-Rather than copying 15 pages one by one, use the pre-built static context endpoints generated automatically during every Docusaurus build:
-
 | Endpoint | Purpose | Recommended Use |
 | :--- | :--- | :--- |
-| **[`llms.txt`](pathname:///llms.txt)** | Concise structured index with page summaries and direct URLs (`~4 KB`). | Agentic coding tools (Cursor, Claude Code, T3 Code, Codex) that fetch sub-pages on demand. |
-| **[`llms-full.txt`](pathname:///llms-full.txt)** | **Complete single-file Markdown concatenation** of all 16 specification, research, Bitcoin L2, `go-zenon-v1`, roadmap, and bibliography chapters (`~90 KB`). | Upload or paste directly into any frontier reasoning LLM's context window for a comprehensive hostile audit! |
+| **[`llms.txt`](pathname:///llms.txt)** | Concise structured index of all 17 chapters with direct `0x3639.com` & raw GitHub Markdown URLs. | Agentic coding tools (T3 Code, Claude Code, Codex, Cursor) that fetch specific chapters on demand. |
+| **[`llms-full.txt`](pathname:///llms-full.txt)** | **Complete single-file Markdown concatenation** of all 17 chapters (YAML frontmatter stripped, admonitions converted to clean GFM blockquotes, zero raw LaTeX in tables). | Upload or paste directly into any frontier reasoning LLM to verify closure of all 31 `v4` findings and stress-test `v5`! |
 
 ---
 
-## 2. Copy-Paste Prompt 1: Hostile Consensus & Cryptography Audit
+## 2. Copy-Paste Prompt 1: Adversarial `v4 → v5` Closure & Consensus Audit
 
-Following the **Hostile Review** tradition established in [`TminusZ/zenon-developer-commons`](https://github.com/TminusZ/zenon-developer-commons/tree/main/docs/specs/phase%201/hostile%20reviews), paste `/llms-full.txt` into an independent reasoning LLM with the following prompt:
+Following `ZDC-FRONTIER-MM4-HR-001 §11` ("Re-review all blocking findings against an immutable new revision. Do not close a finding merely because the surrounding prose changed"), paste `/llms-full.txt` into an independent reasoning model with this prompt:
 
 ```text
-You are an adversarial distributed-systems and applied-cryptography auditor reviewing
-"ZNN-SPEC-CONSENSUS-v4 (Momentum-Mahi)" for the Zenon Network of Momentum (go-zenon-v1).
+You are an adversarial distributed-systems and applied-cryptography auditor performing a
+Round-2 Hostile Review of "Momentum-Mahi v5 (ZNN-SPEC-CONSENSUS-v5)" for Zenon Network of
+Momentum (0x3639/go-zenon-v1), verifying its dispositions against the 31 findings of
+ZDC-FRONTIER-MM4-HR-001 (C01–C12, H01–H17, M01–M02) and ZDC-MM-ER-01 (HR-01–HR-12).
 
-Assume a Byzantine adversary controlling up to F_E = floor((W_E - 1) / 3) stake, an
-adaptive asynchronous network scheduler capable of arbitrary message delays before GST,
-and rational/malicious external clients and Sentinels.
+Assume a Byzantine adversary controlling F_E = floor((W_E - 1) / 3) stake under skewed
+RFC-00 fixtures (A100/C200/B400), an adaptive asynchronous network scheduler before GST,
+and sovereign Raspberry Pi 5 (4-core, 8 GB RAM, 100/25 Mbps, <=15 Mbps control) Pillars.
 
-Audit the specification hostilely across these 7 dimensions. Do NOT summarize or praise;
-report ONLY concrete mathematical flaws, edge-case ambiguities, liveness deadlocks,
-serialization mismatches, or DoS vectors, rated [CRITICAL / HIGH / MEDIUM / LOW]:
+Do NOT summarize or praise. Report ONLY unresolved mathematical gaps, broken theorem
+transfers, wire/adapter ambiguities, or Zeno-L2/ZVM incompatibilities, rated
+[CRITICAL / HIGH / MEDIUM / LOW]:
 
-1. SAFETY COMPOSITION (3Δ Mysticeti-C + 5Δ Mahi-Mahi):
-   Try to construct a counterexample DAG trace where Honest Node A decides SKIP (via
-   DirectSkip or Indirect) on slot S_m while Honest Node B decides COMMIT(v) (via
-   DirectCommit, MahiCommit, or Indirect via a later coin anchor).
+1. ASYNCHRONOUS LIVENESS & STEELHEAD / MAHI-MAHI MAPPING (C01–C03, HR-07):
+   Audit whether Profile B (Steelhead LEDGER vs CONTROL(scan_id)) and Profile C-AS
+   (overlapping Mahi-Mahi) combined with the lossless 50B IZ/parents/v2 bitmap codec
+   preserve exact source vote-traversal semantics and guaranteed prefix progress.
 
-2. 2Δ BLOCK-LATTICE FASTPATH & PIPELINED RECEIVE:
-   Try to break Theorem 1 or Theorem 2: can a FastPath-certified UserSend ever be
-   dropped or reordered after a dependent UserReceive in ProjectVirtualMomentum?
+2. QUANTIZED VIRTUAL-SHARE ADKG & JOINT-EPOCH FREEZE (C07–C08):
+   Try to construct a stake vector where W_byz < W_E / 3 either learns >= 1 bit of Coin_w
+   early, blocks reconstruction, or exploits a stalled ADKG across the epoch cutoff.
 
-3. KAHN CAUSAL TOPOLOGICAL PROJECTION (Algorithm 1):
-   Check for non-determinism across nodes, intra-wave balance underflows, failed
-   mid-chain user blocks with downstream dependents, and DynamicPlasma NextPrice math.
+3. 3-HORIZON ENGINE-NEUTRAL ADAPTER & 1-SECOND PROJECTION (C06, H02, H03, H15, H16, HR-01..12):
+   Try to construct a crash, witness-subset difference, out-of-cut equivocation, or
+   timestamp sequence where two honest nodes derive different Momentum v4 hashes or break
+   Zeno-L2 (smt-v1 / follower.go) or ZVM (Paris Engine API strict Unix seconds).
 
-4. CRYPTOGRAPHY & DKG (BLS12-381 + FROST + Equi-X):
-   Check domain separation, rogue-key PoP, threshold coin unpredictability at round
-   5w+5, DKG churn/abort fallback across epoch boundaries, and Equi-X 24B nonce binding.
+4. SENTINEL Q1 RELAY, 2D AVID CUSTODY & 5-STATE CREDITS (C09, C10, H06, H07, H12):
+   Try to cause an unrecoverable batch, inconsistent codeword, >600ms censorship with >=1
+   honest Pillar reachable, or >6.5 GB RSS / >25 Mbps TX breach on a Pi 5 Pillar.
 
-5. UNCERTIFIED DAG DoS & DATA AVAILABILITY:
-   Try to exhaust Pillar RAM, disk, or bandwidth via uncertified equivocation spam,
-   deep missing-parent chains, Home-Pillar bypasses, or Sentinel shard withholding.
-
-6. BITCOIN L2 & PROJECT ZENO SETTLEMENT:
-   Audit L1_RELAYED BTC SPV reorg handling, FROST vs BitVM2 vault assumptions, and
-   Babylon checkpoint long-range fork protection.
-
-7. GO-ZENON-V1 ARCHITECTURE FIT:
-   Verify compliance with go-zenon-v1's L0–L9 acyclic package graph, OWNERSHIP.tsv
-   lock ranks (L0–L7), 256-striped AccountPool + Pebble v2 MVCC snapshots, and
-   historical Alphanet replay across ConsensusSwitcher cutover heights.
+5. BITVM2 + ZENO d_btc ZK_VALIDITY & FULL-256B TAPROOT CHECKPOINTS (C11, C12, H13, H14):
+   Try to steal BTC with a 100% corrupt Pillar coalition or exploit a deep Bitcoin reorg.
 ```
 
 ---
 
-## 3. Copy-Paste Prompt 2: `go-zenon-v1` Work-Package Implementation Planner
-
-When moving from governance approval to implementation inside [`0x3639/go-zenon-v1`](https://github.com/0x3639/go-zenon-v1), provide `/llms-full.txt` alongside `go-zenon-v1/OWNERSHIP.tsv` and `go-zenon-v1/internal/consensus/engine/seam.go`:
+## 3. Copy-Paste Prompt 2: `0x3639/go-zenon-v1` Work-Package Planner (`WP0–WP7` / `G1–G8`)
 
 ```text
-Using ZNN-SPEC-CONSENSUS-v4 (llms-full.txt) and the existing 0x3639/go-zenon-v1
-codebase, decompose Phase A (FastFinalitySpork + EquiXSpork, Momentum v3, AccountBlock v2)
-into self-contained PR work packages that:
-1. Preserve `CGO_ENABLED=0` and the 4-dependency limit in `go.mod`.
-2. Pass `go test ./test/dag/...` (strict L0–L9 acyclic imports) and `go test -race ./...`.
-3. Obey all lock-rank invariants in `OWNERSHIP.tsv`.
-4. Maintain 0 diffs on historical Alphanet replay (`1 -> H_cutover`).
-5. Include unit vectors, `testing.F` fuzzers, and `test/bend/` laws + mutant witnesses.
+Given llms-full.txt (ZNN-SPEC-CONSENSUS-v5) and the 0x3639/go-zenon-v1 repository layout
+(L0–L9 package DAG, OWNERSHIP.tsv lock hierarchy, ConsensusSwitcher, and Bend 2.0.40 +
+Lean 4.34.0 proof harness), decompose Stage 0 (25 Mbps root shaper + Q1 Sentinel sidecar +
+G1–G3 Steelhead/Mahi-Mahi harness) and Stage 1 (frozen Zeno-L2 smt-v1 StateRootSpork
+Momentum v3) into concrete PR-sized Go engineering tasks with exact file paths, structs,
+unit/fuzz tests, and golden conformance vectors.
 ```
-
----
-
-## 4. Submitting Findings & Revisions
-
-* Open an issue or pull request on [`0x3639/zenon-consensus-upgrade`](https://github.com/0x3639/zenon-consensus-upgrade) tagged `[Hostile-Review]` with the model name, prompt used, exact section reference, and reproduction trace or counterexample.
-* Confirmed findings **MUST** be resolved in the normative specification *and* added as permanent regression mutants in `test/bend/` (`Suite 12–14`) before Phase A/B code freeze.

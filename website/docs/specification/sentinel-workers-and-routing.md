@@ -1,98 +1,104 @@
 ---
 id: sentinel-workers-and-routing
-title: "Layer 1: Sentinel Workers & Home-Pillar Routing"
-sidebar_label: "L1: Sentinel Workers & Routing"
+title: "Layer 1: Sentinel Transport (Q1), Verifiable Custody & Routing (v5)"
+sidebar_label: "L1: Sentinels, VID & Routing"
 ---
 
-# Layer 1: Sentinel Worker Dissemination, Erasure-Coded DA & Anti-Duplication
+# Layer 1: Sentinel Transport (`Q1`), Verifiable Coded Custody & Censorship-Free Routing
 
-**Specification ID:** `ZNN-SPEC-CONSENSUS-v4 §5`
-
----
-
-## 1. Decoupling Bulk Payloads from Consensus Vertices
-
-In §VII-A of the 2020 Zenon whitepaper `[R1]`, broadcasting full transaction payloads among `N` Pillars incurred `O(N² · B)` bandwidth. Adapting Narwhal's Worker/Primary split `[R2]` directly to Zenon's node hierarchy:
-
-* **Sentinels (and Colocated Pillar Workers)** implement `MempoolDisseminator` (`go-zenon-v1/internal/consensus/engine/seam.go`): they ingest `AccountBlock`s from Sentries/clients, pre-verify `Ed25519` signatures + `Equi-X` PoW + static `DynamicPlasma` bounds, assemble `WorkerBatch`es, and disperse erasure-coded shards.
-* **Pillars** order lightweight **`32-byte BatchDigest`s** accompanied by **`68-byte BlockSummary` records** inside Meta-DAG vertices.
+**Specification ID:** `ZNN-SPEC-CONSENSUS-v5 §5`  
+**Reconciliation Scope:** Incorporates `Frontier` Volume III (`[R28]`), `Impulse-Z §3 & §5` (`[R30]`), and closes `C09`, `C10`, `H06`, `H07`, `H12`, and `M01` (`[R29]`).
 
 ---
 
-## 2. Wire Schemas (`batch.proto`)
+## 1. Separating Transport (`T`), Availability (`A`), and Retention (`R`)
+
+A central lesson of `Frontier` Volume III (`[R28]`) and Hostile Review Findings `C09–C10` is **never conflating message relay with cryptographic data availability or consensus authority**:
+
+| Plane | Role in `Momentum-Mahi v5` | Security Invariant |
+| :--- | :--- | :--- |
+| **`T` — `Q1` Sentinel Transport (`D1` + `D0` Bypass)** | Provisioned public-IP Sentinels (`~200 Mbps` VPS/bare-metal) relay authenticated `WorkerBatch`es and missing DAG segments so residential `25 Mbps` Pillars do not fan out duplicate payload streams. | **Zero Consensus Trust (`SSEL-02`):** Sentinels **cannot** `vote`, `finalize`, `assign_input`, or censor (`D0` direct Pillar submission is always reserved!). |
+| **`A` — Native Execution Possession (`H06` Fix)** | Before an honest Pillar votes for or strong-links a vertex referencing `BatchDigest`, it **MUST** hold and validate the full `WorkerBatch` bytes (or a verified **Verifiable Information Dispersal** proof `§3.2`). | Referencing a vertex **never** relies on unverified lazy pulls from children (`H06` closed). |
+| **`R` — Coded Historical Archival (`R6 2D AVID` / `R5 RedStuff`)** | Executed canonical `ManifestV1` segments (`10–60 s`) are dispersed across independent storage slots with **codeword consistency (`C10`)** and **distinct-slot rank `≥ k` (`C09`)**. | **No Premature Deletion (`HR-08`):** Pillars retain native data until replacement archive proofs verify. |
+
+---
+
+## 2. Canonical Protocol Registry (`M01` Fix) & Wire Schemas
+
+Addressing **`M01`**, all libp2p stream identifiers are frozen in a single versioned registry (retiring ambiguous `/1` vs `/1.0.0` suffixes):
+
+```text
+/znn/dag/vertex/v1      // Signed uncertified Meta-DAG headers + compact ordered bitmaps
+/znn/dag/map/v1         // Bounded Class-0 unicast GET_MAP / MAP_REPLY recovery
+/znn/dag/batch/v1       // Authenticated WorkerBatch chunks (D1 Sentinel & D0 Pillar)
+/znn/archive/manifest/v1// Content-addressed H1/H0 ManifestV1 historical segments
+```
+
+### 2.1 `WorkerBatchProto` With Exact Summary Binding (`MM-05` / `H06` Fix)
+
+To close `MM-05` and `H06`, `batch_digest` **MUST** commit to **both** the canonical Merkle root of raw `AccountBlock` bytes **and** the exact derived `BlockSummaryProto` array—making it cryptographically impossible to pair valid blocks with mismatched summaries:
 
 ```protobuf
 syntax = "proto3";
 package znn.dag.v1;
 
-// 68-byte summary (100 bytes for Receive blocks) carried inline in DagVertex
-// so Pillars evaluate 2Δ FastPath non-equivocation and shared-mailbox routing
-// immediately WITHOUT waiting on bulk Data payload fetches.
 message BlockSummaryProto {
-  bytes address = 1;            // 20 bytes: AccountBlock.Address
-  uint64 height = 2;            // 8 bytes: AccountBlock.Height
-  bytes block_hash = 3;         // 32 bytes: AccountBlock.Hash
-  uint32 flags = 4;             // bit 0: IsSend, bit 1: ToEmbedded, bit 2: SameWaveReceive
-  bytes from_block_hash = 5;    // 32 bytes ONLY when IsReceive == true (empty for Send)
-  uint64 priority_ratio = 6;    // Quantized DynamicPlasma (priceValue * 1000 / BasePlasma)
+  bytes address = 1;            // 20B: AccountBlock.Address
+  uint64 height = 2;            // 8B:  AccountBlock.Height
+  bytes block_hash = 3;         // 32B: AccountBlock.Hash
+  uint32 flags = 4;             // bit 0: IsSend, bit 1: ToEmbedded
+  bytes from_block_hash = 5;    // 32B iff IsReceive, else empty
+  uint64 priority_ratio = 6;    // Quantized DynamicPlasma priority
 }
 
 message WorkerBatchProto {
   uint32 version = 1;           // 1
   uint64 chain_identifier = 2;
   uint64 epoch = 3;
-  bytes worker_address = 4;     // 20-byte registered Sentinel or Pillar worker address
-  uint64 batch_seq = 5;
-  repeated bytes raw_blocks = 6;// Canonical AccountBlockProto encodings (<= 512 KiB total)
-  bytes worker_signature = 7;   // 64-byte Ed25519 signature over batch_digest
-}
-
-message BatchCertificateProto {
-  bytes batch_digest = 1;       // 32B: SHA3-256("ZNN_BATCH_V1" || chain_id || epoch || worker || seq || merkle_root)
-  bytes worker_address = 2;     // 20B
-  uint32 shard_count = 3;       // 0 in colocated Phase B mode; N in Phase C Reed-Solomon mode
-  bytes erasure_root = 4;       // 32B Merkle root over Reed-Solomon (k, N) shards
-  bytes availability_bitmap = 5;// Bitset of Pillars acknowledging shard custody (>= η_E stake)
-  bytes availability_bls_sig = 6;// Optional 96B aggregated BLS availability attestation (Phase C)
-  repeated BlockSummaryProto summaries = 7;
+  bytes assembler_address = 4;  // 20B Sentinel or Pillar origin
+  uint64 reservation_nonce = 5; // Bound to §4 Canonical Credit Ticket
+  repeated bytes raw_blocks = 6;// Canonical AccountBlockProto bytes (<= 256 KiB)
+  bytes batch_digest = 7;       // H("ZNN/batch/v5", chain_id || epoch || assembler || nonce || blocks_root || summaries_root)
+  bytes ed25519_signature = 8;  // 64B signature over batch_digest
 }
 ```
 
----
-
-## 3. Data Availability Invariant (Phase B vs. Phase C)
-
-A Pillar `P_i` **MUST NOT** include a `BatchCertificateProto` in its `DagVertex` unless Data Availability is guaranteed by one of two modes:
-
-1. **Colocated Worker Mode (Phase B Default — Zero Extra Latency):**
-   * `worker_address == P_i.ProducerAddress` (`shard_count == 0`).
-   * `P_i` holds the complete verified `WorkerBatchProto` locally and streams it concurrently alongside its `DagVertex` over `/znn/dag-batch/1.0.0` (matching Sui Mysticeti's zero-overhead colocated worker stream `[R4, R5]`).
-   * Any peer receiving a `DagVertex` requires the matching colocated `WorkerBatchProto` before executing `ProjectVirtualMomentum` (or fetches it lazily from any of the `≥ ζ_E` children referencing that vertex).
-2. **External Sentinel Erasure-Coded Mode (Phase C — Horizontal Scaling & DAS):**
-   * Registered Sentinels encode `WorkerBatchProto` (or Project Zeno L2 `DAHash` state-diff blobs) using systematic **Reed-Solomon `(k, N)`** over `GF(2^16)`, where `k` shards suffice to reconstruct the batch and each Pillar `P_j` receives shard `j` + its Merkle proof against `erasure_root`.
-   * Once Pillars representing **`≥ ζ_E` stake** sign shard-custody receipts (`availability_bls_sig`), quorum intersection (`ζ_E - F_E >= η_E`) guarantees **at least `k` honest Pillars hold distinct valid shards**, ensuring `100%` deterministic reconstruction even if the Sentinel immediately goes offline!
+**Mandatory Derivation Check:** Any Pillar receiving `WorkerBatchProto` **MUST** decode `raw_blocks`, deterministically recompute `summaries_root` from the decoded `AccountBlock`s, verify `Ed25519` + `Equi-X` / `DynamicPlasma` static admission bounds, and verify `batch_digest` before marking the batch `Possessed`.
 
 ---
 
-## 4. Deterministic Home-Pillar Routing (Preventing Duplicate Inclusion)
+## 3. Solving `C09` & `C10`: Verifiable Coded Custody (`R6 2D AVID` / `R5 RedStuff`)
 
-In a leaderless DAG where all `N` Pillars propose blocks concurrently every ~100 ms, broadcasting every client transaction to all `N` Pillars simultaneously would cause up to `N` Pillars to pack the **same** `AccountBlock` in round `r`, wasting up to `99%` of vertex metadata capacity.
+Hostile Review Findings **`C09`** and **`C10`** proved two mathematical flaws in `v4`'s Phase C Reed-Solomon design:
+1. **`C09` (Weight ≠ Shard Count):** Under weights `(70, 10, 10, 10)`, a `67`-weight receipt signed solely by the `70`-weight Pillar guarantees only **`1` shard**, failing reconstruction for any `k >= 2`!
+2. **`C10` (Merkle Root ≠ Valid Codeword):** A malicious encoder can Merkle-commit inconsistent symbols `(a, b, a + b + 1)` so all Merkle proofs pass while different `k`-subsets reconstruct **different** payloads!
 
-Following Sui Mysticeti v2's *Transaction Driver* pattern `[R5]`, `go-zenon-v1` **MUST** enforce **Stake-Weighted Rendezvous Home-Pillar Routing**:
+### 3.1 Normative `v5` Coded Custody Rules (Stage 3 Sharded Sentinel DA & Archival)
+Whenever erasure coding is used (for `Regime 2` Sharded Rollup DA or `R6/R5` historical segments):
 
-### 4.1 Home-Pillar Selection Formula
-For any `AccountBlock` authored by `Address` during epoch `E`, rank active Pillars `P_i ∈ P_E` (with stake weight `w_i`) by descending rendezvous score:
+1. **Decoupled Equal-Slot Custody Assignment (`C09` Fix):**
+   * Shards are **never** assigned `1-per-Pillar` weighted by consensus stake!
+   * Instead, each batch/blob is encoded into `M_slots = 100` (or `200`) **fixed-index logical storage slots** assigned across independent bonded Sentinel/Pillar operators (tracking administrative operator correlation `O` separately from stake `W_E` `[R28 §3]`).
+   * A custody certificate is valid **if and only if** the union of verified, non-duplicate slot indices signed by distinct operators has **matrix rank `>= k + f_slot_margin`** (e.g., `>= 67` distinct verified slot indices for reconstruction threshold `k = 34`, guaranteeing `>= 34` honest distinct fragments after up to `33` slot corruptions).
+2. **Mandatory Codeword Consistency via `2D AVID` (`R6`) / `RedStuff` (`R5`) (`C10` Fix):**
+   * Plain 1D Reed-Solomon + Merkle tree is **forbidden**.
+   * Encoders **MUST** construct a **2D Reed-Solomon matrix** (`k_r × k_c` data symbols extended to `n_r × n_c` coded symbols `[R35, R38]` or `ZODA` `[R40]` algebraic evaluation proofs) committing to **row roots `R_1..R_{n_r}`** and **column roots `C_1..C_{n_c}`**.
+   * Each custodian `j` receives row `j` + column `j`, re-encodes its row/column locally to verify complete polynomial degree consistency against `R_j` and `C_j` *before* signing its slot receipt, and exchanges cross-slivers—making inconsistent codewords `(a, b, a + b + 1)` **provably uncertifiable**!
 
-```text
-score(Address, E, P_i) = -ln( Uniform01( SHA3-256("ZNN_HOME_V1" || be_u64(E) || Address[20] || P_i[20]) ) ) / w_i
-HomePillar(Address, E) = argmin_{P_i in P_E} score(Address, E, P_i)
-```
+---
 
-*(Using deterministic fixed-point 64-bit integer log approximation so every client, Sentinel, and Pillar computes identical rankings.)*
+## 4. Progressive Non-Exclusive Routing (`H07` Fix)
 
-### 4.2 Submission & Anti-Griefing Failover Rules
-1. **Primary Submission (`t = 0`):** Wallets (`Syrius`), Sentries, and Sentinels submit `AccountBlock` `(Address, Height)` exclusively to `HomePillar(Address, E)` (the top-ranked Pillar).
-2. **Home-Pillar Packing Exclusivity Window (`[0, 250 ms]`):** An honest Pillar `P_j != HomePillar(Address, E)` receiving an unbundled user `AccountBlock` holds it in a pending standby queue for `2` local DAG rounds (capped at `250 ms`). If `HomePillar` includes `(Address, Height)` in round `r` or `r + 1`, `P_j` marks `(Address, Height)` included and never packs it.
-3. **Censorship-Resistant Failover (`t >= 250 ms`):** If `HomePillar` is crashed, congested, or censoring `Address` and fails to include `(Address, Height)` within `250 ms` (or `2` DAG rounds), the client/Sentinel transmits the block to the next `3` ranked Pillars (`Rank 2, 3, 4`), which pack it immediately in the next round.
+In `v4`, failing over to only the top `4` ranked Home Pillars allowed a `4`-Pillar Byzantine subset (`<= F_E`) to censor an account (`H07`). `Momentum-Mahi v5` replaces static 4-node failover with **Progressive Non-Exclusive Routing + Guaranteed `D0` Direct Reserve**:
 
-**Result:** Under honest conditions, duplicate inclusion across DAG vertices is `< 1%`, while worst-case censorship adds at most `250 ms` before automatic multi-Pillar inclusion.
+1. **`t = 0 ms` (Rendezvous Primary — Zero Duplicate Waste):** `Syrius` / Sentinels send `(Address, Height)` to `Rank_1 = HomePillar(Address, E)` (using integer SHA-256 prefix-sum stake selection `[R30 §2.2]`, zero floating-point math!).
+2. **`t = 250 ms` (Quadratic Cohort Expansion):** If `(Address, Height)` is not observed in a valid round vertex within `250 ms`, forward to `Rank_2 .. Rank_5` (`4` independent Pillars).
+3. **`t = 600 ms` (Full-Committee `D0` Broadcast Bypass):** If still unincluded after `600 ms`, broadcast directly over **`D0`** to any `>= f_max + 1` reachable Pillars. Every Pillar reserves **`10%` of its payload admission quota exclusively for direct `D0` client submissions** (`Impulse-Z §3.3`), guaranteeing eventual inclusion whenever **at least 1 honest Pillar** is reachable!
+
+---
+
+## 5. Global Byte-Credit Reservations & `25 Mbps` Node Shaper (`H12` Fix)
+
+Addressing **`H12`** and `go-zenon-v1` audit finding `C-05/C-11`:
+1. **Node-Wide Sliding-Window Shaper (`internal/protocol/budget.go`):** Replaces `go-zenon-v1`'s `16 MiB/s` per-peer allowance with a single node-wide root allocator enforcing **`25 Mbps` TX / `100 Mbps` RX** (`<= 15 Mbps` shared control ceiling; `Class 0` protected recovery floor `2+2 Mbps`; worst-case reply bytes reserved *before* buffer allocation `[R30 §3.1]`).
+2. **Canonical Five-State Credit Machine (`Reserved → Certified → Executed → Released`, or `Expired`):** Total in-flight uncommitted + unexecuted payload bytes across the DAG satisfy **`B_reserved + B_certified <= W_avail`** atomically, bounding Peak RSS `<= 6.5 GB` even during prolonged asynchronous partitions!

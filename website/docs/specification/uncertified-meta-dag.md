@@ -1,154 +1,98 @@
 ---
 id: uncertified-meta-dag
-title: "Layer 2: Uncertified Meta-DAG, 2Δ FastPath & 3Δ/5Δ Commit"
-sidebar_label: "L2: Meta-DAG & Proofs"
+title: "Layer 2: Asynchronous Uncertified Meta-DAG (Steelhead & Mahi-Mahi, v5)"
+sidebar_label: "L2: Steelhead & Mahi-Mahi DAG"
 ---
 
-# Layer 2: The Momentum-Mahi Dual-Path Uncertified Meta-DAG
+# Layer 2: Reconciled Asynchronous Uncertified Meta-DAG (`Steelhead` & `Mahi-Mahi`)
 
-**Specification ID:** `ZNN-SPEC-CONSENSUS-v4 §6`
+**Specification ID:** `ZNN-SPEC-CONSENSUS-v5 §6`  
+**Reconciliation Scope:** Implements `ZDC-MM-ER-01` (`[R29]`), `Impulse-Z §4.2` ordered-bitmap wire compression (`[R30]`), and closes `C01`, `C02`, `C03`, `C04`, `C05`, `H01`, `H04`, `H09`, and `M02`.
 
 ---
 
-## 1. Uncertified `DagVertex` Schema & Structural Validity
+## 1. Architectural Structure: Mandatory Asynchronous Liveness Without Custom Bugs
 
-During epoch `E`, Pillars construct an **uncertified structured DAG** `G_E = (V_E, E_E)` indexed by discrete rounds `r ∈ {1, 2, ...}`. Each active Pillar `P_i ∈ P_E` authors **at most one** vertex `v = (r, P_i)` per round `r`.
+Per Zenon's 2020 Whitepaper (`§IV-B` `[R1]`) and `ZDC-MM-ER-01` (`§1, §9.1` `[R29]`), **asynchronous liveness is mandatory**. Rather than relying on `v4`'s retired custom 5-round interleaving (`Profile A`, retained strictly as a negative-test harness), `Momentum-Mahi v5` specifies a **source-faithful asynchronous architecture** behind one unified adapter seam:
+
+1. **Primary Engine (`Profile B` — Source-Native `Steelhead`, `arXiv:2609.30163v2` `[R31]`):**
+   * Runs **two strictly isolated reading domains** (`LEDGER` and `CONTROL(scan_id)`) over one shared uncertified DAG.
+   * Delivers **`3Δ` (`~350 ms` WAN) `Mysticeti-C` optimistic commits** with zero coin overhead during healthy intervals (`period k_j > 1`), and **automatically switches at interval boundaries to `period = 1` (`5Δ` `Mahi-Mahi` threshold-coin waves)** whenever an asynchronous adversary delays optimistic leaders!
+2. **Guaranteed Pure-Async Fallback (`Profile C-AS` — Source-Native `Mahi-Mahi`, `arXiv:2410.08670v2` `[R6]`):**
+   * Overlapping 5-round asynchronous waves (`Propose → Vote → Boost → Ack → Coin Reveal`) at constant `period = 1`. If `Profile B`'s adaptation state fails any `G1–G8` qualification gate, `Momentum-Mahi v5` ships `Profile C-AS` directly—**never** downgrading to partial-synchrony-only consensus.
+3. **Qualification Sequence (`ZDC-MM-ER-01 §2, §8`):**
+   * **Step 1 (`G1–G3`):** Verify unmodified source-native rules at `equal-weight n = 3f + 1` (`4, 7, 100, 199, 400`) with uncompressed ordered references.
+   * **Step 2 (`G5`):** Verify the quantized virtual-share weighted extension (`§4.3.2`) across leader selection and coin reconstruction.
+   * **Step 3 (`EC04`):** Enable the **lossless `50B` Ordered Parent Bitmap Codec (`§2`)**, proving byte-for-byte reconstruction of the exact source-ordered parent list!
+
+---
+
+## 2. Lossless Ordered Compact-Dense Vertex Codec (`H09` Fix)
+
+To drop `N = 400, 4 Hz` control traffic from `177–222 Mbps` down to **`0.75 Mbps` (`N=100`) – `3.55 Mbps` (`N=400`)** while preserving exact source vote-traversal semantics (where parent ordering resolves equivocation votes `[R27, R30 §4.2]`):
 
 ```protobuf
 syntax = "proto3";
 package znn.dag.v1;
 
-import "batch.proto";
+message CompactDagVertexProto {
+  // 96-byte fixed authenticated header prefix:
+  uint32 network_id = 1;           // ChainIdentifier (1 = Alphanet)
+  uint64 epoch = 2;
+  uint64 round = 3;                // 0-indexed canonical round r >= 0 (H04 fixed!)
+  uint32 authority_index = 4;      // u16 canonical index in CommitteeManifest(epoch)
+  uint32 semantic_version = 5;     // 5 (Profile B Steelhead) or 6 (Profile C-AS Mahi)
+  uint64 timestamp_unix_ms = 6;
+  bytes payload_batches_root = 7;  // 32B Merkle root over possessed WorkerBatch digests
+  bytes committee_hash = 8;        // 32B SHA-256 of Epoch CommitteeManifest
 
-message VertexRefProto {
-  uint64 round = 1;
-  bytes author = 2;              // 20-byte Pillar producer address
-  bytes vertex_hash = 3;         // 32-byte SHA3-256 digest
-}
+  // Lossless Compact Ancestry (reconstructs exact source-ordered VertexRef list!):
+  uint32 order_mode = 9;           // 0 = Regular increasing index; 1 = Ordered exception (unicast MAP_REPLY)
+  bytes strong_parent_bitmap = 10; // ceil(N / 8) bytes MSB-first (13B at N=100; 50B at N=400)
+  bytes ordered_parent_root = 11;  // 32B: H("IZ/parents/v2", count || source_ordered (u16 idx, 32B digest)[])
+  bytes reference_order_root = 12; // 32B: H("IZ/reforder/v2", ref_count || (kind, pos)[])
+  repeated bytes weak_links = 13;  // Source-ordered 32B digests for rounds r' < r - 1
 
-message DagVertexProto {
-  uint32 version = 1;            // 1
-  uint64 chain_identifier = 2;
-  uint64 epoch = 3;
-  uint64 round = 4;              // r >= 1
-  bytes author = 5;              // 20-byte Pillar producer address P_i
-  repeated VertexRefProto parents = 6;
-  repeated BatchCertificateProto batches = 7;
-  uint64 timestamp_unix_ms = 8;  // Monotonic millisecond timestamp
-  bytes coin_share_bls_sig = 9;  // 96B BLS threshold share ONLY when (r mod 5 == 4); empty otherwise
-  bytes vertex_hash = 10;        // 32B SHA3-256 over canonical fields 1..9
-  bytes ed25519_signature = 11;  // 64B single-author Ed25519 signature (NO 2f+1 QC!)
+  // Asynchronous Common Coin Share (populated ONLY on scheduled coin reveal rounds):
+  bytes coin_share_bls_sig = 14;   // 96B BLS12-381 G2 virtual-share bundle (empty on non-coin rounds)
+
+  bytes vertex_id = 15;            // 32B domain-separated semantic digest
+  bytes ed25519_signature = 16;    // 64B single-author Ed25519 signature
 }
 ```
 
-### 1.1 Normative Vertex Acceptance Rules
-A node **MUST** accept `v = (r, P_i)` into `G_E` iff **all** of the following hold:
-1. **Valid Author & Signature:** `P_i ∈ P_E`, `vertex_hash` matches canonical `SHA3-256(fields 1..9)`, and `ed25519_signature` verifies under `P_i`'s producing public key.
-2. **Causal Completeness:** Every parent `u ∈ v.parents` is already present and valid in `G_E`. If any parent is missing, `v` is placed in a bounded quarantine buffer (`<= 4 MiB` per peer) and triggers lazy ancestor retrieval over `/znn/dag-sync/1.0.0`.
-3. **Round & Quorum Parent Rules:**
-   * For `r == 1`: `v.parents` contains exactly 1 reference to the finalized Virtual Momentum closing epoch `E - 1`.
-   * For `r > 1`:
-     * Every `u ∈ v.parents` satisfies `1 <= u.round < r`, and **no two entries in `v.parents` share the same `(u.round, u.author)`**.
-     * **Self-Parent First:** `v.parents[0]` **MUST** be `P_i`'s own vertex at round `r - 1` (enforcing a strict linear chain per honest Pillar).
-     * **Strong Quorum Parents:** Let `StrongParents(v) = { u ∈ v.parents | u.round == r - 1 }`. The total stake weight of `StrongParents(v)` **MUST** satisfy `Weight(StrongParents(v)) >= ζ_E`.
-     * **Weak Links (Mahi-Mahi Liveness Rule):** `v.parents` **MAY** include weak links to vertices at rounds `r' < r - 1` not yet causally reachable via `StrongParents(v)`, pulling delayed honest vertices into committed history without stalling round advancement.
-4. **Monotonic Median Timestamp:** `v.timestamp_unix_ms >= MedianTimestamp(StrongParents(v))` and `v.timestamp_unix_ms <= LocalClockMs() + 5000`.
-5. **Wave Coin Share (`r mod 5 == 4` Only):** Let wave index `w = floor((r - 1) / 5)` for 1-indexed waves `{5w + 1 .. 5w + 5}` (or 0-indexed `{5w .. 5w + 4}`; throughout this spec we use 1-indexed rounds where `r = 5w + 5`, i.e., every 5th round `r ∈ {5, 10, 15, ...}`, is the Coin Reveal round for wave `w = (r / 5) - 1` whose wave anchor round is `r_anchor = 5w + 1`). At `r = 5w + 5`, `coin_share_bls_sig` **MUST** be a valid `96-byte BLS12-381` threshold signature share over:
-   ```text
-   coinMsg(E, w) = SHA3-256("ZNN_MAHI_COIN_V1" || be_u64(ChainIdentifier) || be_u64(E) || be_u64(w))
-   ```
-   For `r mod 5 != 0`, `coin_share_bls_sig` **MUST** be empty (`0` bytes).
+### 2.1 Deterministic Decode, Quarantine & Clock Rules (`H04`, `M02` Fixes)
+1. **Single Canonical Round Indexing (`H04` Fix):** Rounds are **0-indexed integers `r ∈ {0, 1, 2, ...}`** everywhere in wire messages, coin domains, and prose (`r = 0` is the unique epoch genesis root binding `EpochTerminalDescriptor(E - 1)`). Wave `w` in pure `Mahi-Mahi` (`Profile C-AS`) spans `{r .. r + 4}` with coin reveal strictly at `r + 4` over `"ZNN/coin/v5" || ChainId || Epoch || RevealRound`.
+2. **Exact Reconstruction Without Guessing (`EC04`):** In `order_mode == 0` (`> 99%` steady-state), a receiver with unique local `(r - 1)` vertices for each set bit in `strong_parent_bitmap` reconstructs the exact `ParentEntry[]` list and verifies `ordered_parent_root` and `reference_order_root` before running the unmodified source engine! If any parent is missing or `order_mode == 1` (equivocation ordering exception), the vertex enters `PendingParents` and pulls an authenticated unicast `MAP_REPLY` inside **Protected `Class 0` Recovery (`2–6 Mbps` reserved floor)**. A node **MUST NEVER** vote on a guessed parent mapping!
+3. **Deterministic Future-Timestamp Quarantine (`M02` Fix):** If `v.timestamp_unix_ms > LocalClockMs() + 2000` (within `<= +30,000 ms` sanity ceiling), `v` **MUST** be placed in a bounded `FutureTimestampQuarantine` heap and deterministically promoted to `Received` once `LocalClockMs() + 2000 >= v.timestamp_unix_ms`. Temporary clock skew **MUST NEVER** permanently blacklist a valid `vertex_id`!
 
 ---
 
-## 2. Clockless Asynchronous Round Progression
+## 3. Reconciled Commit & Adaptation Rules (`C01`, `C02`, `C03` Fixes)
 
-An honest Pillar `P_i` at round `r - 1` advances to round `r` and broadcasts `(r, P_i)` as soon as:
-1. `P_i` holds valid vertices at round `r - 1` with total stake `>= ζ_E` (including `(r - 1, P_i)`), **AND**
-2. Either:
-   * `(r - 1)` is a Mahi-Mahi retrospective coin round (`(r - 1) mod 5 == 1`) → **advance immediately (`0 ms` wait)**, **OR**
-   * `P_i` has already received all `k_opt = 3` deterministic optimistic anchor vertices of round `r - 1`, **OR**
-   * A strictly bounded local **Optimistic Grace Cap** `δ_opt = 75 ms` has elapsed since reaching `ζ_E` stake at round `r - 1`.
-3. When zero uncommitted batches exist locally and no uncertified vertices await voting, round emission paces at `MinIdleRoundMs = 100 ms`; whenever `>= 1` transaction is pending, rounds advance immediately at wire speed.
+### 3.1 Optimistic `Mysticeti-C` Rules With Repaired Maturity & Blame (`C01`, `C02`, `LiDO-DAG`)
+Within `Steelhead` `LEDGER` optimistic slots (and `Profile C-PS` control):
+* **Support (`Supports(u, v)`):** Round `r + 1` vertex `u` supports candidate `v = (r, L)` iff `v` is the **first** vertex by `L` encountered in `u`'s canonical reference-order traversal (`[R4, R30]`).
+* **Certificate (`HasCert(x, v)` at `r + 2`):** `x` at round `r + 2` causally references `>= ζ_E` distinct weight of `r + 1` vertices satisfying `Supports(u, v)`.
+* **Direct Commit (`3Δ`):** Slot `(r, L)` decides `COMMIT(v)` when `>= ζ_E` distinct weight at round `r + 2` satisfies `HasCert(x, v)`.
+* **Repaired Slot-Level `DirectSkip` (`C02` Fix — Zero Empty-Set Vacuity!):** Slot `(r, L)` decides `SKIP` **only** when `>= ζ_E` distinct weight of valid round-`r + 1` vertices carry **explicit negative evidence** (i.e., their verified `r - 1 → r` parent traversal contains **zero** valid round-`r` vertex authored by `L`, or split equivocation support proves `< W_E - ζ_E + 1` remaining uncast weight makes `>= ζ_E` support for *any* `v` of `L` mathematically impossible!). Silence or `KnownCandidates == ∅` **NEVER** triggers `SKIP`!
+* **Repaired Indirect Maturity Offset (`C01` Fix):** Indirect evaluation of an undecided slot `(r, L)` searches the earliest subsequent non-skipped committed anchor `v'` at round **`r' >= r + 3`** (strictly `> r + 2`, never `r + 2`!), because quorum intersection with an `r + 2` certificate quorum is guaranteed only starting at `r + 3`. An undecided intermediate anchor blocks indirect resolution until resolved (`[R30 §4.4]`).
+* **`LiDO-DAG` Round-Jump Guard (`IEEE S&P '26` `[R34]`):** On observing `>= ζ_E` vertices at `r > curr_round`, scan `j ∈ [curr_round .. r - 1]` and emit an intermediate vertex wherever `j >= 3` and slot `j - 2` is still `UNDECIDED` before advancing to `r`.
 
-:::tip Why `δ_opt = 75 ms` Preserves Full Asynchronous Liveness
-Unlike partial-synchrony protocols whose view-change timeouts grow exponentially (`1s → 2s → 4s → ...`) and must exceed unknown network delay `Δ` to make progress, `δ_opt = 75 ms` is a **constant local ceiling**, never a liveness dependency. Even if `Δ = 30 seconds` across a transoceanic partition, rounds advance as soon as `ζ_E` messages arrive (`+ <= 75 ms`), and Mahi-Mahi's coin commits without requiring *any* timer calibration.
-:::
-
----
-
-## 3. Equivocation Defense Without Reliable Broadcast
-
-Because vertices carry no upfront `2f + 1` QC, a Byzantine Pillar `P_byz` may sign two distinct vertices `v_1 != v_2` at `(r, P_byz)`:
-1. **First-Seen Parent Policy:** Each honest Pillar references at most the *first* valid vertex it receives for `(r, P_byz)` as a direct parent, but still downloads and stores `v_2` if `v_2` is referenced transitively by another Pillar's valid vertex (guaranteeing identical causal sub-DAG reconstruction across all honest nodes).
-2. **Hash-Bound Voting:** Every support, certificate, and skip predicate binds to `(r, P, vertex_hash)`, never merely `(r, P)`. By Quorum Intersection, `v_1` and `v_2` **cannot** both achieve `>= ζ_E` support in round `r + 1`.
-3. **Succinct Slashing / Epoch Ejection:** Any pair `(v_1, v_2)` with `v_1.round == v_2.round`, `v_1.author == v_2.author`, and `v_1.vertex_hash != v_2.vertex_hash` forms a self-verifying `EquivocationProof` submitted to `PillarContract`, forfeiting `100%` of `P_byz`'s epoch rewards and ejecting `P_byz` from `P_{E+1}`.
+### 3.2 `Steelhead` Shared-DAG Asynchronous Adaptation (`C03` Fix, `ZDC-MM-ER-01 §7`)
+Instead of `v4`'s unproved non-overlapping 5-round hybrid (`C03`), `Profile B` implements **source-native `Steelhead` (`arXiv:2609.30163v2 §§4.1–4.4, Algorithm 3` `[R31]`)**:
+1. **Epoch Partitioned Into Adaptation Intervals `j = 0, 1, 2, ...`:** Each interval `j` has an agreed period `k_j ∈ {1, 2, 4, 8}` (`k_0 = 4` default: 3 optimistic `Mysticeti-C` rounds per 1 asynchronous `Mahi-Mahi` coin round).
+2. **Disjoint `CONTROL(scan_id = j)` Asynchronous Scan:**
+   * Evaluates asynchronous Mahi-Mahi control anchors inside interval `j` (using `k_j` inside the interval and `maxPeriod` above its boundary) to locate the **first committed control pivot** after resolving prior control slots.
+   * `CONTROL(scan_id)` **never** emits `Momentum` transactions; indirect differences between `LEDGER` and `CONTROL(scan_id)` are legal by construction (`HR-07`).
+3. **Guaranteed Asynchronous Fallback (`k_{j+1} = 1`):**
+   * When the pivot's causal window shows **zero advancement of the agreed `LEDGER` cursor** (e.g., an adaptive BGP/DDoS attacker delayed every optimistic leader!), `Steelhead` deterministically sets **`k_{j+1} = 1`** (pure overlapping-wave `Mahi-Mahi` asynchronous common-coin commits!) at the start of interval `j + 1`!
+   * Under overlapping `Mahi-Mahi` waves (`[R6 Appendix C]`), every wave has strictly positive conditional probability `ε > 0` of advancing the decided `LEDGER` prefix given all pre-coin history `H`, driving multi-wave stall probability `<= (1 - ε)^m → 0` as `m → ∞` without wall-clock assumptions!
 
 ---
 
-## 4. Lane A: Block-Lattice Woven FastPath (`2Δ ≈ 200 ms`)
+## 4. Baseline Order-Then-Execute (`F1`) vs. Phase-Gated `2Δ` FastPath (`F3`) (`C04`, `C05`, `H01` Fix)
 
-User account-chain blocks (`UserSend`, `UserReceive` where `!IsEmbeddedAddress(Address)`) mutate only `AccountStore(Address)`. Consensus needs only guarantee **height uniqueness**: at most one `block_hash` can ever finalize at `(Address, Height)`.
-
-### 4.1 Implicit FastPath Vote & Certification Predicate
-Let vertex `v = (r, P_i)` contain a `BlockSummaryProto` for `b = (Address, Height, Hash)`.
-
-* **Implicit Vote (`VotesFor(u, b)`):** A vertex `u = (r + 1, P_j)` implicitly votes for `b` iff:
-  1. `v ∈ StrongParents(u)`, **AND**
-  2. Nowhere in the causal history of `u` (at rounds `<= r + 1`, including `u` itself) does there exist a `BlockSummaryProto` `(Address, Height, Hash')` with `Hash' != Hash`.
-* **FastPath Certification (`IsFastPathCertified(G_E, b)`):** Block `b` in `v = (r, P_i)` is **FastPath-Certified** as soon as the set of round-`(r + 1)` vertices voting for `b` reaches supermajority stake:
-  ```text
-  Weight({ P_j | exists u = (r + 1, P_j) in G_E such that VotesFor(u, b) }) >= ζ_E
-  ```
-
-### 4.2 Formal Safety & Persistence Proofs
-
-* **Theorem 1 (FastPath Non-Equivocation Under Full Asynchrony):** *Under `W_byz <= F_E`, two conflicting user blocks `b_1 = (A, h, H_1)` and `b_2 = (A, h, H_2)` (`H_1 != H_2`) can never both satisfy `IsFastPathCertified`, even on different honest nodes.*
-  * **Proof:** Suppose `b_1` gathers voting quorum `Q_1` (`Weight >= ζ_E`) at round `r_1 + 1` and `b_2` gathers `Q_2` (`Weight >= ζ_E`) at round `r_2 + 1` (`r_1 <= r_2`). By Quorum Intersection, `Q_1 ∩ Q_2` contains an honest Pillar `P_h`. Because `P_h` enforces linear self-parenting `(r_1 + 1, P_h) -> ... -> (r_2 + 1, P_h)`, `b_1` lies in the causal history of `(r_2 + 1, P_h)`, falsifying Condition 2 of `VotesFor((r_2 + 1, P_h), b_2)`. Contradiction. ∎
-* **Theorem 2 (Guaranteed Virtual Momentum Inclusion):** *Every FastPath-certified block `b` at round `r` is guaranteed to be included in the next committed Virtual Momentum whose anchor has round `>= r + 2`.*
-  * **Proof:** Every valid vertex at round `r + 2` references `>= ζ_E` strong parents from round `r + 1`, intersecting `Q_1` in at least one honest voter `u` that references `v` (containing `b`). By induction, every vertex at every round `>= r + 2`—including the next committed wave anchor—causally contains `b`, and `b` precedes any conflicting `b'` in topological round order. ∎
-
-### 4.3 Immediate Pipelined `Send → Receive` (`~350–400 ms` End-to-End)
-As soon as Alice's `UserSend` `s` satisfies `IsFastPathCertified` (`2Δ ≈ 200 ms`), Bob's wallet/Sentry **MAY** immediately construct and submit `UserReceive` referencing `FromBlockHash = s.Hash` in round `r + 2`—eliminating the legacy 10–20 second Momentum wait!
-
----
-
-## 5. Lane B: Hybrid Mysticeti-C (`3Δ`) + Mahi-Mahi (`5Δ`) Total Order
-
-Shared-state transitions (calls to Embedded Contracts and Project Zeno `Settlement`) require a single deterministic total order. Rounds in epoch `E` are grouped into **5-round waves** `w = 0, 1, 2, ...` covering rounds `{5w + 1, 5w + 2, 5w + 3, 5w + 4, 5w + 5}`:
-
-```mermaid
-flowchart LR
-    R1["Round 5w+1<br/>Mahi Coin Propose<br/>(Leaders hidden!)"] --> R2["Round 5w+2<br/>Coin Vote +<br/>Opt Anchors L_1..3"]
-    R2 --> R3["Round 5w+3<br/>Coin Boost +<br/>Opt Anchors L_1..3"]
-    R3 --> R4["Round 5w+4<br/>Coin Ack +<br/>Opt Anchors L_1..3"]
-    R4 --> R5["Round 5w+5<br/>BLS Coin Reveal!<br/>Retrospective C_1..3"]
-```
-
-1. **Optimistic Anchor Slots (Rounds `5w + 2, 5w + 3, 5w + 4`, plus `5w + 5`):** Each of these rounds assigns `k_opt = 3` deterministic stake-weighted anchor slots `(L_{r,1}, L_{r,2}, L_{r,3})` derived from `SHA3-256(EpochSeed_E || r)`.
-2. **Mahi-Mahi Retrospective Coin Anchor Slots (Round `r_w = 5w + 1`, Revealed at `5w + 5`):** At round `5w + 5`, once `>= η_E = F_E + 1` valid `coin_share_bls_sig` shares arrive, every node reconstructs the unique threshold signature `Σ_w` and derives:
-   ```text
-   Coin_w = SHA3-256(Σ_w)
-   ```
-   `Coin_w` deterministically selects `k_async = 3` stake-weighted distinct wave leaders `(C_{w,1}, C_{w,2}, C_{w,3})` for round `5w + 1`!
-
-### 5.1 Unified Slot Sequence & Decision Rules
-All anchor slots `(r_m, P_m)` are ordered chronologically into one global slot list `S = (S_1, S_2, ...)`. Each slot evaluates to `{COMMIT(v), SKIP, UNDECIDED}`:
-
-* **Support (`Supports(u, v)`):** Vertex `u` at `r + 1` supports `v = (r, P)` iff `v ∈ StrongParents(u)` and `u` has no equivocating `(r, P, H')` in its causal history.
-* **Implicit Certificate (`HasCert(x, v)` for `x` at round `>= r + 2`):** `x`'s causal history contains `>= ζ_E` stake of round-`(r + 1)` vertices that `Supports(u, v)`.
-* **Rule A — Direct Optimistic Commit (`3Δ` from `r`):** Slot `S_m = (r, P)` decides `COMMIT(v)` if `G_E` contains `>= ζ_E` stake of vertices at round `r + 2` satisfying `HasCert(x, v)`.
-* **Rule B — Direct Skip (`2Δ` from `r`):** Slot `S_m = (r, P)` decides `SKIP` if for every known candidate `v` at `(r, P)`, `G_E` contains `>= ζ_E` stake of vertices at round `r + 1` that do **not** satisfy `Supports(u, v)` (making `HasCert` impossible forever by Quorum Intersection).
-* **Rule C — Mahi-Mahi Boosted Wave Commit (`5Δ`, for Coin Slots at `r_w = 5w + 1`):**
-  * A vertex `b` at `5w + 3` **boosts** `v = (5w + 1, P)` if `b` sees `>= ζ_E` support at `5w + 2` (i.e., `HasCert(b, v)`).
-  * A vertex `a` at `5w + 4` **acknowledges** `v` if `a` references `>= ζ_E` boosters at `5w + 3`.
-  * Once `Coin_w` reveals `C_{w,j}` at `5w + 5`: if `>= ζ_E` stake at `5w + 4` acknowledges `v = (5w + 1, C_{w,j})` (or Rule A already holds at `5w + 3`), decide `COMMIT(v)`; if `>= ζ_E` stake at `5w + 3` fails `HasCert`, decide `SKIP`.
-* **Rule D — Recursive Indirect Decision Rule (Unifying `3Δ` & `5Δ` Safely):**
-  * Evaluate slots from newest decided anchors downward. If `S_m = (r, P)` is `UNDECIDED`, find the **earliest subsequent slot** `S_{m'}` (`m' > m`, `r' >= r + 2`) already decided as `COMMIT(v')`:
-    * If `v'` has a causal path from *any* vertex `x` satisfying `HasCert(x, v)`: decide `S_m = COMMIT(v)`.
-    * Otherwise: decide `S_m = SKIP`.
-
-### 5.2 Proof of Mutual Safety & Unconditional Asynchronous Liveness
-
-1. **Agreement (Zero Split-Brain Between `3Δ` and `5Δ`):** Suppose honest Node 1 decides `S_m = COMMIT(v)` directly (via Rule A at `r + 2` or Rule C at `5w + 4`). Then `>= ζ_E` stake at `r + 2` (or `5w + 4`) holds a certificate `HasCert(x, v)`. By Quorum Intersection, **every** valid vertex at all rounds `>= r + 3` (or `>= 5w + 5`)—and hence the earliest subsequent committed anchor `v'` on any honest Node 2—**must** causally reference at least one honest certificate holder `x`! Thus Rule B (`DirectSkip`) can never hold on Node 2, and Rule D (`Indirect`) on Node 2 is forced to decide `COMMIT(v)`.
-2. **Asynchronous Liveness (`O(1)` Expected Latency Under Attack):** Even if an adaptive asynchronous adversary delays 100% of pre-known optimistic leaders `L_{r,j}` into `DirectSkip`, the adversary has `< η_E` BLS key shares and **zero information** about `Coin_w` until at least one honest Pillar has already entered round `5w + 5` (locking `5w + 4` causal edges). Because every `5w + 3` vertex certifies `>= 2/3` of round-`(5w + 1)` stake, `Coin_w` hits a certified anchor at `(5w + 1, C_{w,j})` with probability `>= 2/3` per leader slot (`> 95%` across 3 multi-leader coin slots per wave!), committing the entire causal backlog every ~650 ms.
+Addressing Critical Findings **`C04`**, **`C05`**, and **`H01`**:
+* **Normative Baseline (`Stage 2 Mainnet`):** `Momentum-Mahi v5` uses **Order-Then-Execute (`F1`)** exclusively for canonical state mutations. `2Δ` summary observations (`IsFastPathObserved`) are **advisory pre-confirmation hints only** and **MUST NOT** authorize irreversible balance spends or cross-chain releases! This completely eliminates the `C04` equivocating-sort counterexample, `C05` unvalidated-summary hazard, and `H01` cross-epoch lock loss.
+* **Future Edge-Acceleration Gate (`F3`, `Package 02` Research Track):** Persistent `2Δ` account-chain FastPath may only be proposed in a later spork if it proves: (1) state-pinned balance/Plasma/acknowledgment locks, (2) an explicit on-DAG `FastPathCert` carried in vertex payloads that overrides `(round, author)` tie-breaks in `Algorithm 1`, and (3) certified lock transfer in `EpochTerminalDescriptor`. *(Meanwhile, **Regime 4 Edge Channels** already achieve `1-RTT` `10–50 ms` off-chain finality today without `F3`!)*
