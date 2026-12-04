@@ -257,22 +257,6 @@ export default function Home(): ReactNode {
           </div>
         </section>
 
-        {/* Documentation Navigation Cards */}
-        <section className={styles.grid}>
-          {CARDS.map((card) => (
-            <Link key={card.to} className={styles.card} to={card.to}>
-              <div className={styles.cardHd}>
-                <span>{card.title}</span>
-                <span className={styles.cardTag}>{card.index}</span>
-              </div>
-              <div className={styles.cardBd}>
-                <p className={styles.cardDesc}>{card.desc}</p>
-                <span className={styles.cardLink}>{card.cta}</span>
-              </div>
-            </Link>
-          ))}
-        </section>
-
         {/* 5 Physical Scaling Regimes Matrix Card */}
         <section className={styles.matrixCard}>
           <div className={styles.cardHd}>
@@ -374,6 +358,22 @@ export default function Home(): ReactNode {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* Documentation Navigation Cards */}
+        <section className={styles.grid}>
+          {CARDS.map((card) => (
+            <Link key={card.to} className={styles.card} to={card.to}>
+              <div className={styles.cardHd}>
+                <span>{card.title}</span>
+                <span className={styles.cardTag}>{card.index}</span>
+              </div>
+              <div className={styles.cardBd}>
+                <p className={styles.cardDesc}>{card.desc}</p>
+                <span className={styles.cardLink}>{card.cta}</span>
+              </div>
+            </Link>
+          ))}
         </section>
       </main>
     </Layout>
